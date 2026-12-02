@@ -2,12 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1d2b6b">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121a23">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <title>美国高中模拟器 · 枫岭高中</title>
-<link rel="preload" as="image" href="assets/cover.webp">
+<link rel="preload" as="image" href="assets/v4_town.webp">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{height:100%;background:#0f1640;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#1d2340;overflow:hidden}
@@ -308,25 +308,38 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 #game.ended #hud,#game.ended #nav,#game.ended #mapwrap{visibility:hidden}
 #modal .card{position:relative;z-index:2}
 </style>
+<link rel="stylesheet" href="style-v4.css">
 </head>
 <body>
 <div id="app">
   <div id="title" class="scr on">
-    <div class="logo"><span class="s">枫岭高中 · 交换生日记</span><h1>美国高中<br>模拟器</h1><p>30 天，活成你想要的样子</p></div>
-    <div class="btns" id="tbtns"></div><div id="tapmus">🎵 轻触屏幕开启音乐</div>
+    <div class="title-body">
+      <div class="logo"><span class="s">MAPLE RIDGE HIGH</span><h1>枫岭高中</h1><p>交换生日记</p></div>
+      <div class="btns" id="tbtns"></div>
+    </div>
   </div>
   <div id="game" class="scr">
-    <div id="mapwrap"><div id="map"><img src="assets/map.webp" alt=""></div></div>
     <div id="hud">
-      <div class="r1"><div class="me" id="hme"><i id="hfit"></i></div><div class="dayb"><span class="day" id="hday"></span><span class="left" id="hleft"></span></div><span class="slot" id="hslot"></span><span class="money" id="hmoney"></span></div>
+      <div class="r1"><div class="dayb"><span class="day" id="hday"></span><span class="left" id="hleft"></span></div><span class="money" id="hmoney"></span></div>
+      <div class="turn-status"><div id="phases" class="phases"></div><div id="hpoints" class="points" aria-live="polite"></div></div>
       <div id="stats"></div>
     </div>
+    <main id="mapwrap">
+      <section class="map-hero"><h2 id="herotitle">枫岭镇</h2><p id="herotext"></p></section>
+      <section id="now" aria-label="当前可参加的活动" hidden></section>
+      <div id="districts" class="districts" aria-label="地点区域"></div>
+      <div id="map" class="locations"></div>
+    </main>
+    <div class="turn-bar" id="turnbar">
+      <button id="goalBtn" data-nav="goals">本周目标<i class="dot" id="gdot" hidden></i></button>
+      <button id="nextslot" class="advance-button"></button>
+    </div>
     <div id="nav">
-      <button data-nav="goals"><b>🎯</b>本周目标<i class="dot" id="gdot"></i></button>
-      <button data-nav="people"><b>💗</b>人物</button>
-      <button data-nav="shop"><b>🛍️</b>商店</button>
-      <button data-nav="album"><b>🏆</b>图鉴</button>
-      <button data-nav="menu"><b>⚙️</b>菜单</button>
+      <button data-nav="phone" class="phone-link">手机<span class="phone-tag" id="phoneBadge" hidden></span></button>
+      <button data-nav="people">人物</button>
+      <button data-nav="shop">商店</button>
+      <button data-nav="album">图鉴</button>
+      <button data-nav="menu">菜单</button>
     </div>
   </div>
   <div id="shade"></div>
@@ -334,6 +347,11 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
   <div id="scene" class="scr"><div class="bg" id="sbg"></div><div class="top"><span class="chip" id="sloc"></span><span class="chip" id="stime"></span></div><div id="por"><img id="pimg" alt=""><span class="nm" id="pnm"></span><span class="hearts" id="phs"></span></div><div id="box"></div></div>
   <div id="mini" class="scr"><div class="in" id="minin"></div></div>
   <div id="modal"></div>
+  <section id="phone" aria-label="游戏内手机" role="dialog" aria-modal="true" hidden>
+    <header><button id="phBack" aria-label="返回" hidden>‹</button><h2 id="phTitle">消息</h2><button id="phClose" aria-label="关闭手机">×</button></header>
+    <div id="phTabs" class="phone-tabs"></div>
+    <div id="phBody"></div>
+  </section>
   <div id="spb"></div>
   <div id="cg"></div>
   <div id="floats"></div>
@@ -344,6 +362,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 <script src="audio.js"></script>
 <script src="talk.js"></script>
 <script src="story3.js"></script>
+<script src="social.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
