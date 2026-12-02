@@ -148,6 +148,8 @@ const STORY={
    ch:[{t:'“我不会的，老师。”',fx:{gpa:8,aff:{grimes:10}},set:'rec',r:'|信封上，是他工工整整的签名。'}]}
  ]
 };
+for(const k in STORY)STORY[k].forEach(s=>{if(s.ch.some(c=>c.set&&c.set.startsWith('rom_')))s.m='romance'});
+STORY.ethan[1].m=STORY.maddie[2].m=STORY.chloe[1].m='tense';
 const TALK={
  ty:[['ty|今天食堂有玉米热狗！一起去抢？',[['冲！',{aff:{ty:6},money:-3}],['问他训练累不累',{aff:{ty:5}}]]],
      ['ty|教练说我传球太保守。你觉得呢？',[['“大胆一点！”',{aff:{ty:6}}],['“稳一点也挺好”',{aff:{ty:4}}]]],
@@ -182,6 +184,7 @@ const RAND={
  field:[{lines:['|看台上几个女生在给球队拍照，有人招呼你一起入镜。'],ch:[{t:'比个耶',fx:{pop:4},r:'|照片被发在学校账号上了。'},{t:'躲开镜头',fx:{},r:'|低调是金。'}]}],
  library:[{lines:['|你在书架角落发现有人睡着了，口水快流到书上。'],ch:[{t:'轻轻叫醒他',fx:{cha:2},r:'|他是学生会主席，对你千恩万谢。'},{t:'偷偷把书挪开',fx:{gpa:1},r:'|你拯救了一本珍贵的书。'}]}]
 };
+for(const l in RAND_MORE)RAND[l]=(RAND[l]||[]).concat(RAND_MORE[l]);
 const NOTES=[
  {loc:'library',lines:['|你翻开一本 2001 年的毕业纪念册，一张泛黄的纸条掉了出来。','|“致下一个从远方来的人：别怕。第二张纸条在 237 号储物柜。—— L”'],t:'图书馆的纸条'},
  {loc:'hall',lines:['|你鬼使神差地走到 237 号储物柜。门缝里塞着第二张纸条。','|“你找到了！最后一张，在球场看台第七排底下。—— L”'],t:'储物柜的纸条'},
@@ -237,14 +240,14 @@ function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggl
 function hud(){
  const w=Math.ceil(G.day/5);$('#hday').textContent=`第${w}周 · ${WD[(G.day-1)%5]}`;
  const s=$('#hslot');s.textContent=SLOTE[G.slot]+' '+SLOTS[G.slot];s.className='slot'+(G.slot==2?' n':'');
- $('#hleft').textContent=G.day<DAYS?`舞会倒计时 ${DAYS-G.day} 天`:'今晚舞会！';
+ $('#hleft').textContent=G.day<DAYS?`距舞会 ${DAYS-G.day} 天`:'今晚就是舞会！';
  $('#hmoney').textContent='$'+G.st.money;
  $('#stats').innerHTML=Object.entries(STATS).map(([k,[n,e,c]])=>`<div class="st" id="st_${k}">${e} ${n}<span class="v">${G.st[k]}</span><div class="bar"><i style="width:${G.st[k]}%;background:${c}"></i></div></div>`).join('');
- const g=weekGoals();$('#gdot').classList.toggle('on',g.goals.every(x=>x.ok)&&!G.weekDone[g.w]);
+ const g=weekGoals();$('#gdot').classList.toggle('on',g.goals.every(x=>x[1])&&!G.weekDone[g.w]);
 }
 function por(k){return `assets/npc_${k}.webp`}
 function renderMap(){
- hud();const m=$('#map');m.querySelectorAll('.pin').forEach(p=>p.remove());
+ AU.music('map');hud();const m=$('#map');m.querySelectorAll('.pin').forEach(p=>p.remove());
  const here={};for(const k in G.npcAt)(here[G.npcAt[k]]=here[G.npcAt[k]]||[]).push(k);
  let i=0;
  for(const l in LOC){const L=LOC[l];const locked=L.lock&&L.lock>G.unlock,closed=!locked&&!L.t.includes(G.slot);
@@ -252,7 +255,7 @@ function renderMap(){
   b.style.left=L.x+'%';b.style.top=L.y+'%';b.style.animationDelay=(i++*0.04)+'s';
   const faces=(here[l]||[]).map(k=>`<span class="face${storyReady(k,l)?' bang':''}" style="background-image:url(${por(k)});background-color:${NPC[k].c}"></span>`).join('');
   b.innerHTML=`<div class="faces">${faces}</div><div class="lb"><span class="e">${locked?'🔒':closed?'💤':L.e}</span>${L.n}${G.hot==l&&!locked&&!closed?' ✨':''}</div><div class="tail"></div>`;
-  b.onclick=()=>locked?toast(L.lock==1?'完成第 1 周目标后解锁':'完成第 2 周目标后解锁'):closed?toast(G.slot==2?'晚上关门了，去别处看看':'这个时间还没开'):openLoc(l);
+  b.onclick=()=>locked?(AU.sfx('nope'),toast(L.lock==1?'完成第 1 周目标后解锁':'完成第 2 周目标后解锁')):closed?(AU.sfx('nope'),toast(G.slot==2?'晚上关门了，去别处看看':'这个时间还没开')):openLoc(l);
   m.appendChild(b)}
 }
 function storyReady(k,l){const s=STORY[k][G.story[k]];return s&&G.aff[k]>=s.a&&s.loc.includes(l)}
@@ -279,26 +282,29 @@ function meets(r){for(const k in r){if(k=='money'?G.st.money<r[k]:G.st[k]<r[k])r
 function reqStr(r){return '需要'+Object.entries(r).map(([k,v])=>k=='money'?'$'+v:STATS[k][0]+' '+v).join('、')}
 /* ========== 效果 ========== */
 function apply(fx,mult){
- if(!fx)return;const fl=[];
+ if(!fx)return;const fl=[];let sc=0,ms=0;
  for(const k in fx){
-  if(k=='aff'){for(const n in fx.aff){const v=fx.aff[n];const before=G.aff[n];G.aff[n]=Math.max(0,Math.min(100,before+v));G.met[n]=1;fl.push([`${v>0?'💗+':'💔'}${v} ${NPC[n].n.split(' ')[0]}`,v>0?'love':'neg']);
-    const sb=stage(before,n),sa=stage(G.aff[n],n);if(sa!=sb&&v>0)setTimeout(()=>toast(`${NPC[n].n.split(' ')[0]} 关系升级：${sa}！`),900)}continue}
+  if(k=='aff'){for(const n in fx.aff){const v=fx.aff[n];const before=G.aff[n];G.aff[n]=Math.max(0,Math.min(100,before+v));G.met[n]=1;sc+=v*1.2;fl.push([`${v>0?'💗+':'💔'}${v} ${NPC[n].n.split(' ')[0]}`,v>0?'love':'neg']);
+    const sb=stage(before,n),sa=stage(G.aff[n],n);if(sa!=sb&&v>0)setTimeout(()=>{AU.sfx('great');AU.vib([20,30,20]);toast(`${NPC[n].n.split(' ')[0]} 关系升级：${sa}！`)},900)}continue}
   let v=fx[k];if(mult&&v>0)v=Math.round(v*mult);if(!v)continue;
-  if(k=='money'){G.st.money=Math.max(0,G.st.money+v);fl.push([v>0?`💵 +$${v}`:`💸 -$${-v}`,v>0?'pos':'neg'])}
-  else{const b=G.st[k];G.st[k]=Math.max(0,Math.min(100,b+v));v=G.st[k]-b;if(!v)continue;fl.push([`${STATS[k][1]} ${STATS[k][0]} ${v>0?'+':''}${v}`,v>0?'pos':'neg'])}
+  if(k=='money'){ms+=v;G.st.money=Math.max(0,G.st.money+v);fl.push([v>0?`💵 +$${v}`:`💸 -$${-v}`,v>0?'pos':'neg'])}
+  else{const b=G.st[k];G.st[k]=Math.max(0,Math.min(100,b+v));v=G.st[k]-b;if(!v)continue;sc+=v;fl.push([`${STATS[k][1]} ${STATS[k][0]} ${v>0?'+':''}${v}`,v>0?'pos':'neg'])}
   G.dayLog[k]=(G.dayLog[k]||0)+v;
  }
- floats(fl);hud();
+ floats(fl);hud();if(Math.abs(sc)>.01)fb(sc>0);else if(ms)AU.sfx('coin');
  for(const k in fx)if(STATS[k]){const e=$('#st_'+k);if(e){e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
  checkAch();
 }
+function fb(good){AU.sfx(good?'good':'bad');AU.vib(good?[14]:[30,40,30]);const f=$('#flash');f.className='';void f.offsetWidth;f.className=good?'pos':'neg';if(!good){const a=$('#app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');setTimeout(()=>a.classList.remove('shake'),480)}}
 function floats(list){const c=$('#floats');list.forEach((f,i)=>setTimeout(()=>{const d=document.createElement('div');d.className='fl '+f[1];d.textContent=f[0];c.appendChild(d);setTimeout(()=>d.remove(),1700)},i*180))}
-function ach(id){if(META.ach[id])return;META.ach[id]=1;save();const a=ACH[id];setTimeout(()=>toast(`🏆 成就解锁：${a[0]} ${a[1]}`),400)}
+function ach(id){if(META.ach[id])return;META.ach[id]=1;save();const a=ACH[id];setTimeout(()=>{AU.sfx('great');toast(`🏆 成就解锁：${a[0]} ${a[1]}`)},400)}
 function checkAch(){const s=G.st;if(Object.keys(G.met).length>=6)ach('social');if(s.pop>=80)ach('star');if(s.gpa>=90)ach('brain');if(s.fit>=80)ach('iron');if(s.money>=200)ach('rich');if(G.notes>=3)ach('notes');if(ROM.some(k=>G.flags['rom_'+k]))ach('crush')}
 /* ========== 场景引擎 ========== */
 let SC=null;
+const BGM={class:'study',library:'study',cafe:'cafe',hall:'cafe',field:'sport',gym:'sport',party:'party',town:'night',parking:'cafe',room:'night',prom:'romance'};
+function trackFor(ev){return ev.mus||BGM[ev.bg]||'map'}
 function scene(ev,done){
- SC={ev,i:0,done};show('scene');$('#game').classList.add('on');
+ SC={ev,i:0,done};AU.music(trackFor(ev));AU.sfx('whoosh');show('scene');$('#game').classList.add('on');
  $('#sbg').style.backgroundImage=`url(assets/bg_${ev.bg}.webp)`;
  $('#sloc').textContent=ev.place||(LOC[ev.loc]?LOC[ev.loc].e+' '+LOC[ev.loc].n:'');
  $('#stime').textContent=`第${G.day}天 · ${SLOTS[G.slot]}`;
@@ -307,20 +313,27 @@ function scene(ev,done){
 function setPor(k){const p=$('#por');if(k&&NPC[k]){if(p.dataset.k!=k){p.classList.remove('on');void p.offsetWidth;$('#pimg').src=por(k);$('#pnm').textContent=NPC[k].full;p.dataset.k=k;p.style.display='block';p.classList.add('on')}
   $('#phs').textContent=k=='grimes'?'好感 '+G.aff[k]:'💗 '+G.aff[k];}else if(k===null){p.classList.remove('on');p.dataset.k='';}}
 function line(raw){const i=raw.indexOf('|');return [raw.slice(0,i),raw.slice(i+1)]}
+const TW={on:false,t:null,el:null,chars:[],i:0,cb:null};
+const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function typeInto(el,text,cb){finishType(true);const chars=Array.from(text);TW.on=true;TW.el=el;TW.chars=chars;TW.i=0;TW.cb=cb;
+ const paint=()=>{el.innerHTML=esc(chars.slice(0,TW.i).join(''))+'<span style="visibility:hidden">'+esc(chars.slice(TW.i).join(''))+'</span>'};paint();
+ TW.t=setInterval(()=>{TW.i=Math.min(chars.length,TW.i+1);paint();if(TW.i%3==0)AU.sfx('blip');if(TW.i>=chars.length)finishType()},26)}
+function finishType(silent){if(!TW.on)return;clearInterval(TW.t);TW.on=false;TW.el.textContent=TW.chars.join('');const cb=TW.cb;TW.cb=null;if(!silent&&cb)cb()}
+function who(w){return w=='me'?'你':NPC[w]?NPC[w].n:w=='brad'?'布拉德':w=='mom'?'妈妈':w=='host'?'寄宿家庭妈妈':''}
 function step(){
  const {ev}=SC;const box=$('#box');
  if(SC.i<ev.lines.length){
   const [w,t]=line(ev.lines[SC.i]);
   if(NPC[w])setPor(w);else if(SC.i==0&&!ev.who)setPor(null);
   if(ev.who&&SC.i==0&&!NPC[w])setPor(ev.who);
-  const nm=w=='me'?'你':NPC[w]?NPC[w].n:w=='brad'?'布拉德':w=='mom'?'妈妈':w=='host'?'寄宿家庭妈妈':'';
+  const nm=who(w);
   const last=SC.i==ev.lines.length-1&&ev.ch&&ev.ch.length;
-  box.innerHTML=`${nm?`<div class="who${w=='me'?' me':''}">${nm}</div>`:''}<div class="txt${nm?'':' nar'}">${t}</div>`+(last?chHtml(ev.ch):'<div class="more">点击继续 ▼</div>');
+  box.innerHTML=`${nm?`<div class="who${w=='me'?' me':''}">${nm}</div>`:''}<div class="txt${nm?'':' nar'}"></div>`+(last?chHtml(ev.ch):'<div class="more">点击继续 ▼</div>');
+  const extra=box.querySelector('.chs,.more');if(extra)extra.classList.add('wait');
   box.style.animation='none';void box.offsetWidth;box.style.animation='';
-  if(last){box.querySelectorAll('.ch').forEach((b,j)=>b.onclick=e=>{e.stopPropagation();choose(ev.ch[j])});box.onclick=null}
-  else box.onclick=()=>{SC.i++;step()};
-  $('#scene').onclick=last?null:()=>{SC.i++;step()};
-  box.onclick=null;
+  if(last)box.querySelectorAll('.ch').forEach((b,j)=>b.onclick=e=>{e.stopPropagation();choose(ev.ch[j])});
+  typeInto(box.querySelector('.txt'),t,()=>{if(extra)extra.classList.remove('wait')});
+  $('#scene').onclick=()=>{if(TW.on){finishType();return}if(!last){AU.sfx('tick');SC.i++;step()}};
  }else{endScene()}
 }
 function chHtml(ch){return '<div class="chs">'+ch.map(c=>{const ok=!c.req||meets(c.req);return `<button class="ch${ok?'':' dis'}">${c.t}${c.req?`<span class="rq">${ok?'✓ ':'🔒 '}${reqStr(c.req)}</span>`:''}</button>`}).join('')+'</div>'}
@@ -329,37 +342,52 @@ function choose(c){
  $('#scene').onclick=null;
  if(c.set)G.flags[c.set]=1;
  if(c.ach)ach(c.ach);
- if(c.mini){runMini(c.mini,score=>{show('scene');$('#game').classList.add('on');const res=c.after(score);apply(res.fx);reply(res.r,res.next)});return}
+ if(c.mini){runMini(c.mini,score=>{show('scene');$('#game').classList.add('on');AU.music(trackFor(SC.ev));const res=c.after(score);apply(res.fx);reply(res.r,res.next)});return}
  apply(c.fx,c.mult);
  if(c.go){const r=c.go();if(r)return}
  reply(c.r,c.next);
 }
 function reply(r,next){
- if(next){SC.ev=typeof next=='function'?next():next;SC.i=0;if(SC.ev.bg)$('#sbg').style.backgroundImage=`url(assets/bg_${SC.ev.bg}.webp)`;step();return}
+ if(next){SC.ev=typeof next=='function'?next():next;SC.i=0;if(SC.ev.bg)$('#sbg').style.backgroundImage=`url(assets/bg_${SC.ev.bg}.webp)`;AU.music(trackFor(SC.ev));step();return}
  if(!r){endScene();return}
  const [w,t]=line(r);if(NPC[w])setPor(w);
- const nm=w=='me'?'你':NPC[w]?NPC[w].n:w=='brad'?'布拉德':w=='mom'?'妈妈':'';
- const box=$('#box');box.innerHTML=`${nm?`<div class="who">${nm}</div>`:''}<div class="txt${nm?'':' nar'}">${t}</div><div class="more">点击继续 ▼</div>`;
+ const nm=who(w);
+ const box=$('#box');box.innerHTML=`${nm?`<div class="who">${nm}</div>`:''}<div class="txt${nm?'':' nar'}"></div><div class="more wait">点击继续 ▼</div>`;
  box.style.animation='none';void box.offsetWidth;box.style.animation='';
- setTimeout(()=>{$('#scene').onclick=()=>endScene()},250);
+ const more=box.querySelector('.more');typeInto(box.querySelector('.txt'),t,()=>more.classList.remove('wait'));
+ setTimeout(()=>{$('#scene').onclick=()=>{if(TW.on){finishType();return}AU.sfx('tick');endScene()}},200);
 }
-function endScene(){$('#scene').onclick=null;const d=SC&&SC.done;SC=null;$('#por').classList.remove('on');$('#por').dataset.k='';$('#scene').classList.remove('on');save();if(d)d()}
+function endScene(){finishType(true);$('#scene').onclick=null;const d=SC&&SC.done;SC=null;$('#por').classList.remove('on');$('#por').dataset.k='';$('#scene').classList.remove('on');save();if(d)d()}
 /* ========== 行动 ========== */
 function talk(k,l){
  const first=!G.met[k];G.met[k]=1;const s=STORY[k][G.story[k]];
  if(s&&G.aff[k]>=s.a&&s.loc.includes(l)){
-  G.story[k]++;scene({bg:LOC[l].bg,loc:l,who:k,lines:s.lines,ch:s.ch},advance);return}
- const t=TALK[k][(G.day+G.slot+(G.talked[k]||0))%TALK[k].length];G.talked[k]=(G.talked[k]||0)+1;
+  G.story[k]++;scene({bg:LOC[l].bg,loc:l,who:k,lines:s.lines,ch:s.ch,mus:s.m},advance);return}
+ const t=pickTalk(k,l);
  const near=s?(s.a>G.aff[k]?`|（再提升 ${s.a-G.aff[k]} 点好感，${NPC[k].n.split(' ')[0]}会有新剧情）`:`|（${NPC[k].n.split(' ')[0]}的下一段剧情发生在：${s.loc.map(x=>LOC[x].n).join(' / ')}）`):null;
- scene({bg:LOC[l].bg,loc:l,who:k,lines:[t[0]],ch:t[1].map(([tt,fx])=>({t:tt,fx}))},()=>{if(near&&Math.random()<.5)toast(near.slice(1));advance()});
+ scene({bg:LOC[l].bg,loc:l,who:k,lines:[k+'|'+t[1]],ch:t[2]},()=>{if(near&&Math.random()<.5)toast(near.slice(1));advance()});
 }
+function cfx(k,f){const o={};for(const x in f){if(x=='a')o.aff={[k]:f.a};else o[x]=f[x]}return o}
+function pickTalk(k,l){
+ const pool=(TALK2[k]&&TALK2[k][l])||null;G.talkSeen=G.talkSeen||{};
+ if(!pool){const t=TALK[k][(G.day+G.slot+(G.talked[k]||0))%TALK[k].length];G.talked[k]=(G.talked[k]||0)+1;return [0,t[0].split('|')[1],t[1].map(([tt,fx])=>({t:tt,fx}))]}
+ const key=k+'_'+l;let seen=G.talkSeen[key]||[];const v=G.aff[k];
+ let el=pool.map((e,i)=>i).filter(i=>pool[i][0]<=v);if(!el.length)el=[0];
+ let un=el.filter(i=>!seen.includes(i));
+ if(!un.length){const last=seen[seen.length-1];seen=[];un=el.filter(i=>i!==last);if(!un.length)un=el}
+ const mx=Math.max(...un.map(i=>pool[i][0]));un=un.filter(i=>pool[i][0]==mx);
+ const i=un[0];seen.push(i);G.talkSeen[key]=seen;const e=pool[i];
+ return [e[0],e[1],e[2].map(c=>({t:c[0],fx:cfx(k,c[1]),r:c[2].startsWith('|')?c[2]:k+'|'+c[2]}))]}
+function pickRand(l){const pool=RAND[l];G.randSeen=G.randSeen||{};let seen=G.randSeen[l]||[];const all=pool.map((e,i)=>i);let un=all.filter(i=>!seen.includes(i));
+ if(!un.length){const last=seen[seen.length-1];seen=[];un=all.filter(i=>i!==last);if(!un.length)un=all}
+ const i=un[Math.floor(Math.random()*un.length)];seen.push(i);G.randSeen[l]=seen;return pool[i]}
 function doAct(l,a,hot){
  const rr=Math.random();if(l=='gym'||l=='field')G.flags.worked=1;
  // 神秘纸条
  const nt=NOTES[G.notes];
  if(nt&&nt.loc==l&&G.day>=3&&rr<.45){G.notes++;apply(a.fx,hot);scene({bg:LOC[l].bg,loc:l,lines:nt.lines.concat([`|🔍 神秘纸条 ${G.notes}/3`])},advance);return}
  const pool=RAND[l];
- if(pool&&rr<.4){const ev=pick(pool);apply(a.fx,hot);setTimeout(()=>scene({bg:LOC[l].bg,loc:l,lines:ev.lines,ch:ev.ch},advance),500);return}
+ if(pool&&rr<.42){const ev=pickRand(l);apply(a.fx,hot);setTimeout(()=>scene({bg:LOC[l].bg,loc:l,lines:ev.lines,ch:ev.ch},advance),500);return}
  if(l=='gym'||l=='field')G.flags.worked=1;
  apply(a.fx,hot);
  const flavor={class:'你记了满满三页笔记。',cafe:'今天的午餐是神秘肉饼，你勇敢地吃完了。',library:'窗外的阳光正好，作业写得飞快。',hall:'储物柜前人来人往，你认识了几张新面孔。',gym:'汗水湿透了 T 恤，镜子里的你好像结实了一点。',field:'教练冲你点了点头。',parking:'车洗得锃亮，车主多给了你小费。',town:'老板夸你干活利落。',home:'寄宿家庭的狗趴在你脚边睡着了。'};
@@ -368,7 +396,7 @@ function doAct(l,a,hot){
 function askProm(k,l){
  G.flags['ask_'+k]=1;G.met[k]=1;const v=G.aff[k];const yes=v>=70||G.flags['rom_'+k];
  const N=NPC[k];
- scene({bg:LOC[l].bg,loc:l,who:k,lines:['me|那个……春季舞会，你愿意当我的舞伴吗？',yes?`${k}|……我还以为你永远不会问呢！当然愿意！`:`${k}|啊……对不起，我已经答应别人了。不过我们还是朋友，对吧？`]},()=>{
+ scene({bg:LOC[l].bg,loc:l,who:k,mus:'romance',lines:['me|那个……春季舞会，你愿意当我的舞伴吗？',yes?`${k}|……我还以为你永远不会问呢！当然愿意！`:`${k}|啊……对不起，我已经答应别人了。不过我们还是朋友，对吧？`]},()=>{
   if(yes){G.promDate=k;apply({aff:{[k]:8},pop:3});toast(`💌 ${N.n.split(' ')[0]}答应做你的舞伴了！`)}else apply({aff:{[k]:-3}});advance()});
 }
 /* ========== 时间推进 ========== */
@@ -389,9 +417,9 @@ function dayEnd(){
  rollDay();save();
  const g=weekGoals(nd-1);
  const tip=TEASE[nd]||'';
- BUSY=true;setTimeout(()=>modal(`<div class="em">🌙</div><h2>第 ${nd-1} 天结束</h2><div class="sub">${['今天也辛苦了','明天又是新的一天','美国的月亮好像也挺圆','又离舞会近了一天'][nd%4]}</div><div class="sumrow">${log||'<span>平静的一天</span>'}</div>
+ BUSY=true;setTimeout(()=>{renderMap();modal(`<div class="em">🌙</div><h2>第 ${nd-1} 天结束</h2><div class="sub">${['今天也辛苦了','明天又是新的一天','美国的月亮好像也挺圆','又离舞会近了一天'][nd%4]}</div><div class="sumrow">${log||'<span>平静的一天</span>'}</div>
   <div class="news"><div class="t">📢 明日校园 · 第 ${nd} 天</div>${G.news}${tip?`<br>📌 ${tip}`:''}</div>
-  <button class="big" id="mok">迎接第 ${nd} 天 ☀️</button>`,()=>{if(wEnd)weekReview(Math.ceil((nd-1)/5),()=>{if(!triggerScheduled())renderMap()});else if(!triggerScheduled())renderMap()}),800);
+  <button class="big" id="mok">迎接第 ${nd} 天 ☀️</button>`,()=>{if(wEnd)weekReview(Math.ceil((nd-1)/5),()=>{if(!triggerScheduled())renderMap()});else if(!triggerScheduled())renderMap()});},800);
 }
 const TEASE={3:'今天下午：橄榄球队公开选拔！',5:'今天上午化学小测，晚上克洛伊家开派对',8:'今天早上……好像有人在议论你',10:'今晚是返校节比赛日！',12:'下午停车场好像不太平',13:'今晚会有人找你……',14:'今天上午期中考试！',15:'今晚小镇乐队之夜',16:'舞会邀请周开始了',18:'今晚泰勒家后院篝火派对',20:'今晚就是春季舞会！'};
 function modal(html,onok){BUSY=false;const m=$('#modal');m.innerHTML=`<div class="card">${html}</div>`;m.classList.add('on');const b=m.querySelector('#mok');if(b)b.onclick=()=>{m.classList.remove('on');onok&&onok()}}
@@ -413,7 +441,7 @@ function weekReview(w,next){
  save();
  modal(`<div class="em">${ok?'🎉':'📋'}</div><h2>第 ${w} 周总结</h2><div class="sub">${ok?'全部达成！奖励已发放':'没全部完成也没关系，新地点照样开放'}</div>${goalHtml(g)}<button class="big ${ok?'gold':''}" id="mok">开始第 ${w+1} 周</button>`,next);
 }
-function confetti(){const cs=['#ff5a7a','#ffcf3f','#3d7bff','#2fbf71','#b16bff'];for(let i=0;i<40;i++){const d=document.createElement('div');d.className='confetti';d.style.left=Math.random()*100+'%';d.style.background=cs[i%5];d.style.animationDuration=(1.6+Math.random()*1.6)+'s';d.style.animationDelay=Math.random()*.5+'s';$('#app').appendChild(d);setTimeout(()=>d.remove(),4000)}}
+function confetti(){AU.sfx('win');AU.vib([20,40,20,40]);const cs=['#ff5a7a','#ffcf3f','#3d7bff','#2fbf71','#b16bff'];for(let i=0;i<40;i++){const d=document.createElement('div');d.className='confetti';d.style.left=Math.random()*100+'%';d.style.background=cs[i%5];d.style.animationDuration=(1.6+Math.random()*1.6)+'s';d.style.animationDelay=Math.random()*.5+'s';$('#app').appendChild(d);setTimeout(()=>d.remove(),4000)}}
 /* ========== 固定剧情 ========== */
 function triggerScheduled(){
  const key=G.day+'_'+G.slot;if(G.done[key])return false;
@@ -434,7 +462,7 @@ const SCHED={
   ch:[{t:'“不用了，谢谢，我喝汽水就好。”',fx:{cha:3,pop:2},ach:'sayno',r:'|你拿起一罐可乐。后来你听说，那天有几个喝了“好东西”的人被家长接走了。',set:'party1'},
       {t:'接过来，趁他不注意倒进花盆',fx:{cha:1,pop:1},ach:'sayno',r:'|花盆：我做错了什么。',set:'party1'},
       {t:'去泳池边找人跳舞',req:{cha:25},fx:{pop:7,cha:2},set:'party1',r:'|你的“中国广场舞”意外地炸翻全场。'}]}),
- '8_0':()=>({bg:'hall',place:'🚪 走廊',who:'chloe',lines:['|早上一进学校，所有人都在看你窃笑。','|年级群里有一条匿名帖：“交换生在食堂偷吃别人的午餐”，配图是你吃饺子的背影。','chloe|哎呀，不是我发的哦～不过大家好像都信了呢。'],
+ '8_0':()=>({mus:'tense',bg:'hall',place:'🚪 走廊',who:'chloe',lines:['|早上一进学校，所有人都在看你窃笑。','|年级群里有一条匿名帖：“交换生在食堂偷吃别人的午餐”，配图是你吃饺子的背影。','chloe|哎呀，不是我发的哦～不过大家好像都信了呢。'],
   ch:[{t:'当众冷静澄清：“那是我自己包的饺子。”',req:{cha:30},fx:{pop:6,cha:2,aff:{chloe:3}},r:'|你还掏出了饭盒里剩的两个分给大家。谣言当场破了。'},
       {t:'请伊森查出发帖的 IP',fx:{gpa:2,aff:{ethan:5,chloe:-4},pop:3},r:'ethan|查到了，是珍珠帮的小号。我已经发给学生会了。'},
       {t:'默默忍下来',fx:{pop:-6},r:'|那一整天，你在食堂一个人吃饭。'}]}),
@@ -443,25 +471,25 @@ const SCHED={
   :({bg:'field',place:'🏟️ 返校节比赛',who:'maddie',lines:['|返校节比赛日！你挤在看台上，拉拉队正在场边热场。','maddie|嘿！我们缺一个人领喊口号——你上来，跟着节拍拍手！'],
   ch:[{t:'跳下看台！（节奏小游戏）',mini:'rhythm',after:s=>{G.flags.game=1;return s>=70?{fx:{pop:9,cha:3,aff:{maddie:10}},r:'maddie|天哪你节奏感超好！全场都跟着你喊！'}:{fx:{pop:3,aff:{maddie:4}},r:'maddie|哈哈，虽然有点乱，但气氛到了！'}}},
       {t:'在看台上喊加油',fx:{pop:2},go:()=>{G.flags.game=1},r:'|美洲狮队赢了！你喊哑了嗓子。'}]}),
- '12_1':()=>({bg:'parking',place:'🚗 停车场',lines:['|停车场里，高三的布拉德把伊森堵在车边，抢过他的机器人举得高高的。','brad|书呆子，想要？跳起来拿啊！','|他看见了你：“哟，饺子仔也来了？”'],
+ '12_1':()=>({mus:'tense',bg:'parking',place:'🚗 停车场',lines:['|停车场里，高三的布拉德把伊森堵在车边，抢过他的机器人举得高高的。','brad|书呆子，想要？跳起来拿啊！','|他看见了你：“哟，饺子仔也来了？”'],
   ch:[{t:'挡在伊森前面：“还给他。”',req:{fit:40},fx:{pop:8,aff:{ethan:12}},ach:'brave',set:'brave',r:'|你一步不退。布拉德看了看你的胳膊，悻悻地把机器人扔了回来。'},
       {t:'举起手机录像：“校长会很想看这个。”',fx:{pop:5,cha:2,aff:{ethan:10}},ach:'brave',set:'brave',r:'|布拉德脸色一变，骂骂咧咧地走了。第二天他被叫进了校长办公室。'},
       {t:'拉着伊森赶紧跑',fx:{aff:{ethan:3},pop:-2},r:'ethan|……谢谢你没丢下我。'}]}),
- '13_2':()=>({bg:'room',place:'🏠 房间',lines:['|深夜，手机震了一下。是一个陌生号码。','|“明天期中考试的答案，$50。要的话回 1。”'],
+ '13_2':()=>({mus:'tense',bg:'room',place:'🏠 房间',lines:['|深夜，手机震了一下。是一个陌生号码。','|“明天期中考试的答案，$50。要的话回 1。”'],
   ch:[{t:'回 1，买答案（$50）',req:{money:50},fx:{money:-50},set:'cheat',r:'|你收到了一张模糊的截图。心跳得很快。'},
       {t:'不回，关机睡觉',fx:{cha:2},ach:'honest',r:'|你把手机扣在桌上。靠自己，才睡得着。'},
       {t:'截图发给格莱姆斯老师',fx:{aff:{grimes:10},cha:2},ach:'honest',set:'report',r:'grimes|（凌晨回复）收到。考试会换卷子。谢谢你，林同学。'}]}),
- '14_0':()=>({bg:'class',place:'📝 期中考试',who:'grimes',lines:G.flags.cheat?['grimes|期中考试开始。我昨晚……临时换了卷子。','|你手心里的答案，一个都对不上。']:['grimes|期中考试。八道题，四个选项，每题五秒。','grimes|祝你们好运。你们会需要的。'],
+ '14_0':()=>({mus:'tense',bg:'class',place:'📝 期中考试',who:'grimes',lines:G.flags.cheat?['grimes|期中考试开始。我昨晚……临时换了卷子。','|你手心里的答案，一个都对不上。']:['grimes|期中考试。八道题，四个选项，每题五秒。','grimes|祝你们好运。你们会需要的。'],
   ch:[{t:'拿起笔（考试小游戏）',mini:'quiz2',after:s=>{let fx;const pass=s>=4;if(pass)G.flags.midpass=1;
     if(G.flags.cheat&&Math.random()<.6){G.flags.caught=1;return{fx:{gpa:-10,pop:-8,aff:{grimes:-20}},r:'grimes|林同学，你桌上那张纸是什么？……跟我去办公室。'}}
     fx=s>=7?{gpa:12,aff:{grimes:6}}:pass?{gpa:6}:{gpa:-4};return{fx,r:s>=7?'grimes|全年级最高分之一。我很意外。……好的那种意外。':pass?'|考完了！你觉得自己发挥得还不错。':'|铃声响了，你还有三道题没写。'}}}]}),
- '15_2':()=>G.flags.band?({bg:'town',place:'🎸 乐队之夜',who:'rox',lines:['|小镇的乐队之夜，台下挤满了人。「静电花园」压轴登场。','rox|紧张？……我也是。跟着鼓点走，别怕。'].concat(G.flags.grimes_punk?['|鼓手临时没来！就在这时，一个穿花衬衫的身影走上台——是格莱姆斯老师！','grimes|……1988 年以后，我就没碰过鼓了。开始吧。']:[]),
+ '15_2':()=>G.flags.band?({mus:'party',bg:'town',place:'🎸 乐队之夜',who:'rox',lines:['|小镇的乐队之夜，台下挤满了人。「静电花园」压轴登场。','rox|紧张？……我也是。跟着鼓点走，别怕。'].concat(G.flags.grimes_punk?['|鼓手临时没来！就在这时，一个穿花衬衫的身影走上台——是格莱姆斯老师！','grimes|……1988 年以后，我就没碰过鼓了。开始吧。']:[]),
   ch:[{t:'握紧麦克风！（节奏小游戏）',mini:'rhythm',after:s=>{if(s>=70){G.flags.show=1;return{fx:{pop:10,cha:6,aff:{rox:12,grimes:G.flags.grimes_punk?8:0}},r:'|最后一个音落下，全场尖叫着喊安可！Rox 冲过来抱住了你。'}}return{fx:{pop:3,cha:2,aff:{rox:4}},r:'rox|有几句跑调了……但下次，我们会更好。'}}}]})
   :({bg:'town',place:'🎸 乐队之夜',who:'rox',lines:['|小镇的乐队之夜。你在台下看着 Rox 弹吉他，灯光把她的紫色头发照得发亮。'],
   ch:[{t:'挤到最前排跟着蹦',fx:{pop:3,cha:2,aff:{rox:5}},r:'rox|（下台后）看到你在前排了。还不错。'},{t:'早点回家复习',fx:{gpa:3},r:'|远处传来隐约的鼓声。'}]}),
  '16_0':()=>({bg:'room',place:'📱 视频通话',lines:['|早上六点，妈妈打来视频电话。中国那边是晚上。','mom|乐乐，期中考得怎么样？别光顾着玩，我们送你出去是学习的。','mom|……不过，枫岭的秋天是不是很美？我好像在哪里见过照片。'],
   ch:[{t:'“妈，我交了很多朋友，我很好。”',fx:{cha:3},r:'mom|……那就好。妈妈只想你开心。'},{t:'“我会更努力学习的。”',fx:{gpa:3},r:'mom|嗯。也别太累。'},{t:'“你们根本不懂我在这边的生活！”',fx:{cha:-2,pop:1},r:'|妈妈沉默了很久，说了句“早点睡”，挂了电话。你有点后悔。'}]}),
- '17_0':()=>({bg:'hall',place:'💌 舞会邀请周',lines:['|走廊里贴满了舞会海报：“春季舞会 · 星空之夜 · 本周五”。','|有人捧着气球邀请舞伴，有人当众被拒。空气里都是粉红色的紧张。','|💡 提示：在地图上找到想邀请的人，选择「💌 邀请当舞伴」。好感 70 以上才会答应哦。'],
+ '17_0':()=>({mus:'romance',bg:'hall',place:'💌 舞会邀请周',lines:['|走廊里贴满了舞会海报：“春季舞会 · 星空之夜 · 本周五”。','|有人捧着气球邀请舞伴，有人当众被拒。空气里都是粉红色的紧张。','|💡 提示：在地图上找到想邀请的人，选择「💌 邀请当舞伴」。好感 70 以上才会答应哦。'],
   ch:[{t:'好，去找我的舞伴！',fx:{}}]}),
  '18_2':()=>({bg:'party',place:'🔥 泰勒家后院',who:'ty',lines:['|泰勒家后院的篝火派对，大家围在一起烤棉花糖。','ty|下周就是舞会了！每人说一个这学期最难忘的瞬间！'],
   ch:[{t:'“第一天被伊森科普肉饼。”',fx:{pop:3,aff:{ethan:5,ty:3}},r:'|大家笑成一团，伊森的脸红到了耳根。'},{t:'“遇见你们每一个人。”',req:{cha:45},fx:{pop:6,aff:{ty:4,maddie:4,rox:4,chloe:4,ethan:4}},r:'|篝火噼啪作响。有人带头鼓起了掌。'},{t:'烤糊了一个棉花糖，假装是故意的',fx:{pop:2,cha:1},r:'ty|这是……中式烤法？'}]}),
@@ -490,6 +518,7 @@ function decideEnding(){
 }
 /* ========== 结局 ========== */
 function showEnding(){
+ AU.music('ending');
  const id=G.ending||decideEnding();const E=ENDINGS[id];const isNew=!META.end[id];META.end[id]=1;META.runs++;
  localStorage.removeItem('hs_save_v1');const st=G.st;save();
  const got=Object.keys(META.end).length;
@@ -527,12 +556,13 @@ function tutorial(next){modal(`<div class="em">👆</div><h2>10 秒上手</h2>
  <button class="big" id="mok">开始吧！</button>`,next)}
 /* ========== 小游戏 ========== */
 function runMini(type,cb){
+ AU.music({throw:'sport',quiz:'study',quiz2:'tense',rhythm:'party'}[type]);
  const bg={throw:'field',quiz:'class',quiz2:'class',rhythm:G.day>=15?'town':'field'}[type];
  const el=$('#mini');el.style.backgroundImage=`url(assets/bg_${bg}.webp)`;show('mini');
  ({throw:miniThrow,quiz:()=>miniQuiz(QUIZ_EASY,6,4000,cb),quiz2:()=>miniQuiz(QUIZ_HARD,8,5000,cb),rhythm:miniRhythm}[type])(cb);
 }
-function miniIntro(title,hint,go){const m=$('#minin');m.innerHTML=`<h2 style="margin-top:30%">${title}</h2><div class="hint">${hint}</div><div class="score" id="cd" style="font-size:64px;margin-top:30px">3</div>`;let n=3;const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);go()}else $('#cd').textContent=n},650)}
-function miniDone(txt,score,cb){const m=$('#minin');const j=document.createElement('div');j.className='judge';j.style.top='35%';j.innerHTML=txt;m.appendChild(j);setTimeout(()=>cb(score),1400)}
+function miniIntro(title,hint,go){const m=$('#minin');m.innerHTML=`<h2 style="margin-top:30%">${title}</h2><div class="hint">${hint}</div><div class="score" id="cd" style="font-size:64px;margin-top:30px">3</div>`;let n=3;AU.sfx('tick');const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);AU.sfx('good');go()}else{$('#cd').textContent=n;AU.sfx('tick')}},650)}
+function miniDone(txt,score,cb){AU.sfx('win');const m=$('#minin');const j=document.createElement('div');j.className='judge';j.style.top='35%';j.innerHTML=txt;m.appendChild(j);setTimeout(()=>cb(score),1400)}
 function miniThrow(cb){
  miniIntro('🏈 传球！','指针进入绿区时点「传球」',()=>{
   const m=$('#minin');m.innerHTML=`<h2>🏈 传球挑战</h2><div class="hint">指针到绿区就点！金色区=完美</div><div class="score" id="sc">命中 0 / 5</div><div class="recv" id="rv">🙌</div><div class="ball" id="ball">🏈</div><div class="meter"><div class="zone" id="zn"></div><div class="zone p" id="zp"></div><div class="cur" id="cur"></div></div><button class="throwbtn" id="tb">传球！</button>`;
@@ -542,7 +572,7 @@ function miniThrow(cb){
   let last=performance.now();
   function loop(t){if(!run)return;const dt=Math.min(40,t-last);last=t;if(!lock){pos+=dir*sp*dt/10;if(pos>100){pos=100;dir=-1}if(pos<0){pos=0;dir=1}$('#cur').style.left=pos+'%';idle+=dt;if(idle>3500)fire()}requestAnimationFrame(loop)}
   requestAnimationFrame(loop);
-  function fire(){if(lock||!run)return;lock=true;idle=0;const ok=pos>=zs&&pos<=zs+zw;const perfect=Math.abs(pos-(zs+zw/2))<2.5;n++;if(ok)hit++;
+  function fire(){if(lock||!run)return;lock=true;idle=0;const ok=pos>=zs&&pos<=zs+zw;const perfect=Math.abs(pos-(zs+zw/2))<2.5;n++;if(ok)hit++;AU.sfx(ok?(perfect?'great':'good'):'bad');AU.vib(ok?[14]:[30,40]);
    const b=$('#ball');b.style.transform=ok?'translateY(-260px) rotate(-360deg) scale(.6)':`translate(${pos<zs?-140:140}px,-200px) rotate(200deg) scale(.6)`;
    $('#rv').textContent=ok?'🙌✨':'😵';$('#sc').textContent=`命中 ${hit} / 5`;
    const j=document.createElement('div');j.className='judge';j.textContent=ok?(perfect?'完美！':'接住了！'):'偏了…';$('#minin').appendChild(j);
@@ -560,7 +590,7 @@ function miniQuiz(bank,num,ms,cb){
    m.innerHTML=`<h2>📝 第 ${i+1}/${num} 题</h2><div class="score">答对 ${sc}</div><div class="tbar"><i id="tm"></i></div><div class="qcard"><div class="q">${t}</div><div class="ops">${order.map(k=>`<button data-k="${k}">${ops[k]}</button>`).join('')}</div></div>`;
    start=performance.now();let done=false;
    const tick=()=>{if(done)return;const p=1-(performance.now()-start)/ms;const tm=$('#tm');if(tm)tm.style.width=Math.max(0,p*100)+'%';if(p<=0){ans(-1);return}timer=requestAnimationFrame(tick)};timer=requestAnimationFrame(tick);
-   function ans(k){if(done)return;done=true;cancelAnimationFrame(timer);m.querySelectorAll('[data-k]').forEach(b=>{if(+b.dataset.k==a)b.classList.add('ok');else if(+b.dataset.k==k)b.classList.add('bad')});if(k==a)sc++;i++;setTimeout(q,550)}
+   function ans(k){if(done)return;done=true;cancelAnimationFrame(timer);m.querySelectorAll('[data-k]').forEach(b=>{if(+b.dataset.k==a)b.classList.add('ok');else if(+b.dataset.k==k)b.classList.add('bad')});if(k==a)sc++;AU.sfx(k==a?'good':'bad');AU.vib(k==a?[12]:[30,40]);i++;setTimeout(q,550)}
    m.querySelectorAll('[data-k]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();ans(+b.dataset.k)});
   }
   q();
@@ -584,21 +614,28 @@ function miniRhythm(cb){
   requestAnimationFrame(loop);
   m.querySelectorAll('.pad').forEach(b=>b.onpointerdown=e=>{e.preventDefault();const l=+b.dataset.p;const now=performance.now()-st;b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),100);
    let best=null,bd=1e9;for(const n of notes){if(n.l!=l||n.hit)continue;const d=Math.abs(now-n.t);if(d<bd){bd=d;best=n}}
-   if(best&&bd<220){best.hit=1;good++;judge(bd<90?'完美!':'不错!')}});
+   if(best&&bd<220){best.hit=1;good++;AU.sfx('hit');judge(bd<90?'完美!':'不错!')}else AU.sfx('nope')});
  });
 }
 /* ========== 标题 ========== */
 function titleScreen(){
- show('title');const sv=load('hs_save_v1');const b=$('#tbtns');
+ AU.music('map');show('title');const sv=load('hs_save_v1');const b=$('#tbtns');
  b.innerHTML=(sv?`<button class="big" id="bcont">继续 · 第 ${sv.day} 天</button><button class="big alt" id="bnew">重新开始</button>`:`<button class="big" id="bnew">开始新学期</button>`)+`<button class="big alt" id="balb" style="padding:12px;font-size:16px">🏆 结局图鉴 ${Object.keys(META.end).length}/${END_ORDER.length}</button>`;
  if(sv)$('#bcont').onclick=()=>{G=sv;startGame()};
  $('#bnew').onclick=()=>{if(sv&&!confirm('确定放弃当前进度，重新开始吗？'))return;newGame();startGame()};
  $('#balb').onclick=()=>album('end');
 }
-function startGame(){show('game');hud();if(G.ending){showEnding();return}if(!triggerScheduled())renderMap()}
+function startGame(){G.talkSeen=G.talkSeen||{};G.randSeen=G.randSeen||{};G.talked=G.talked||{};show('game');hud();if(G.ending){showEnding();return}if(!triggerScheduled())renderMap()}
 // 舞会场景结束后进入结局
 const _adv=advanceAfterSched;
 advanceAfterSched=function(){if(G.day==DAYS&&G.slot==2){if(!G.ending)G.ending=decideEnding();save();setTimeout(showEnding,900);return}_adv()};
 $('#app').addEventListener('scroll',e=>{e.target.scrollTop=0;e.target.scrollLeft=0});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button,.pin');if(!b||b.disabled)return;const t=b.classList.contains('pin')?b.querySelector('.lb'):b;
+ if(t){t.classList.remove('tapb');void t.offsetWidth;t.classList.add('tapb');t.addEventListener('animationend',function f(ev){if(ev.animationName=='tapb'){t.classList.remove('tapb');t.removeEventListener('animationend',f)}})}
+ AU.sfx('click');AU.vib(8)},true);
+function sndUI(){$('#bmus').classList.toggle('off',!AU.set.mus);$('#bsfx').classList.toggle('off',!AU.set.sfx)}
+$('#bmus').onclick=()=>{AU.setMus(!AU.set.mus);sndUI()};
+$('#bsfx').onclick=()=>{AU.setSfx(!AU.set.sfx);sndUI();if(AU.set.sfx)setTimeout(()=>AU.sfx('good'),60)};
+sndUI();
 window.addEventListener('contextmenu',e=>e.preventDefault());
 titleScreen();

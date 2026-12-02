@@ -200,18 +200,50 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .ending .badge{display:inline-block;background:#ffcf3f;color:#3a2a00;font-weight:900;font-size:12px;padding:3px 10px;border-radius:99px;margin-top:14px}
 .confetti{position:absolute;top:-20px;width:10px;height:14px;z-index:80;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+#hud .r1{padding-right:76px}
+.dayb{display:flex;flex-direction:column;line-height:1.15}
+#hud .left{margin-left:0;font-size:11px;opacity:.85}
+#hud .money{margin-left:auto}
+#scene .top{right:84px}
+#snd{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:95;display:flex;gap:6px}
+#snd button{width:33px;height:33px;border-radius:50%;background:rgba(255,255,255,.94);font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.35);position:relative;line-height:33px}
+#snd button.off{opacity:.6}
+#snd button.off::after{content:"";position:absolute;left:6px;right:6px;top:15px;height:3px;background:#ff5a7a;transform:rotate(-40deg);border-radius:2px}
+#tapmus{position:absolute;left:50%;top:27%;transform:translateX(-50%);white-space:nowrap;color:#fff;font-weight:800;font-size:13px;background:rgba(29,43,107,.7);padding:5px 14px;border-radius:99px;animation:blink 1.4s infinite}
+.wait{opacity:0;pointer-events:none}
+.tapb{animation:tapb .32s ease-out !important}
+@keyframes tapb{0%{transform:scale(1)}30%{transform:scale(.88)}65%{transform:scale(1.07)}100%{transform:scale(1)}}
+#flash{position:absolute;inset:0;z-index:66;pointer-events:none;opacity:0}
+#flash.pos{animation:fpos .6s ease-out}
+#flash.neg{animation:fneg .6s ease-out}
+@keyframes fpos{0%{opacity:.9}100%{opacity:0}}
+@keyframes fneg{0%{opacity:1}100%{opacity:0}}
+#flash.pos{background:radial-gradient(circle at 50% 45%,rgba(255,240,150,.55),rgba(80,230,150,.22) 55%,transparent 80%)}
+#flash.neg{background:radial-gradient(circle at 50% 50%,transparent 40%,rgba(255,60,90,.5))}
+#app.shake{animation:shake .45s}
+@keyframes shake{10%,50%,90%{transform:translateX(-7px)}30%,70%{transform:translateX(7px)}}
+#floats{top:34%;gap:8px}
+.fl{font-size:21px;padding:9px 18px;border:3px solid #fff;animation:flup 1.9s forwards;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.fl.pos{background:#e9fff1;border-color:#2fbf71}
+.fl.neg{border-color:#ff5a7a}
+.fl.love{border-color:#ffd0dc;font-size:22px}
+@keyframes flup{0%{opacity:0;transform:translateY(24px) scale(.5)}12%{opacity:1;transform:scale(1.25)}22%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-70px)}}
+.st.bump{animation:bump .6s}
+@keyframes bump{25%{transform:scale(1.22);background:rgba(255,230,120,.65)}}
+#box .txt{min-height:52px}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="title" class="scr on">
     <div class="logo"><span class="s">枫岭高中 · 交换生日记</span><h1>美国高中<br>模拟器</h1><p>20 天，活成你想要的样子</p></div>
-    <div class="btns" id="tbtns"></div>
+    <div class="btns" id="tbtns"></div><div id="tapmus">🎵 轻触屏幕开启音乐</div>
   </div>
   <div id="game" class="scr">
     <div id="mapwrap"><div id="map"><img src="assets/map.webp" alt=""></div></div>
     <div id="hud">
-      <div class="r1"><span class="day" id="hday"></span><span class="slot" id="hslot"></span><span class="left" id="hleft"></span><span class="money" id="hmoney"></span></div>
+      <div class="r1"><div class="dayb"><span class="day" id="hday"></span><span class="left" id="hleft"></span></div><span class="slot" id="hslot"></span><span class="money" id="hmoney"></span></div>
       <div id="stats"></div>
     </div>
     <div id="nav">
@@ -228,7 +260,11 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
   <div id="modal"></div>
   <div id="floats"></div>
   <div id="toast"></div>
+  <div id="flash"></div>
+  <div id="snd"><button id="bmus" data-nosfx title="音乐">🎵</button><button id="bsfx" data-nosfx title="音效">🔔</button></div>
 </div>
+<script src="audio.js"></script>
+<script src="talk.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
