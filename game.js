@@ -1,0 +1,604 @@
+'use strict';
+/* ========== 数据 ========== */
+const $=s=>document.querySelector(s);
+const STATS={pop:['人气','⭐','#ffcf3f'],gpa:['成绩','📚','#5bc0ff'],cha:['魅力','✨','#ff8fd0'],fit:['体能','💪','#5be38f']};
+const SLOTS=['上午','下午','晚上'],SLOTE=['☀️','🌤️','🌙'];
+const WD=['周一','周二','周三','周四','周五'];
+const DAYS=20;
+const NPC={
+ ty:{n:'泰勒 Ty',full:'泰勒·布鲁克斯',bio:'高二 · 橄榄球队最年轻的队长',c:'#a9dcf7',like:['field','gym','cafe','parking'],eve:['gym','field','town']},
+ maddie:{n:'麦迪 Maddie',full:'麦迪·黑尔',bio:'高二 · 拉拉队长，完美主义者',c:'#f6b8c8',like:['field','cafe','hall','gym'],eve:['gym','town']},
+ ethan:{n:'伊森 Ethan',full:'伊森·朴',bio:'高二 · 机器人社社长，你的第一个朋友',c:'#b5e6c2',like:['library','class','cafe','hall'],eve:['library','town']},
+ rox:{n:'洛克茜 Rox',full:'洛克茜·维加',bio:'高三 · 「静电花园」乐队吉他手',c:'#d3c3f0',like:['parking','hall','cafe','class'],eve:['town','parking']},
+ chloe:{n:'克洛伊 Chloe',full:'克洛伊·辛克莱',bio:'高二 · 「珍珠帮」老大，八卦中心',c:'#f8e48a',like:['cafe','hall','class','parking'],eve:['town']},
+ grimes:{n:'格莱姆斯老师',full:'哈兰·格莱姆斯',bio:'化学老师 · 全校最严厉',c:'#f6ad5e',like:['class','library','hall'],eve:[]}
+};
+const ROM=['ty','maddie','ethan','rox','chloe'];
+const LOC={
+ class:{n:'教室',e:'📚',x:29,y:17,bg:'class',t:[0,1]},
+ cafe:{n:'食堂',e:'🍕',x:66,y:14.5,bg:'cafe',t:[0,1]},
+ library:{n:'图书馆',e:'📖',x:85,y:22,bg:'library',t:[0,1,2]},
+ hall:{n:'走廊',e:'🚪',x:15,y:40,bg:'hall',t:[0,1]},
+ gym:{n:'健身房',e:'🏋️',x:79,y:32.5,bg:'gym',t:[0,1,2]},
+ field:{n:'橄榄球场',e:'🏈',x:73,y:51,bg:'field',t:[1,2],lock:1},
+ parking:{n:'停车场',e:'🚗',x:36,y:59,bg:'parking',t:[0,1,2],lock:1},
+ town:{n:'小镇街区',e:'🍦',x:20,y:76,bg:'town',t:[1,2],lock:2},
+ home:{n:'寄宿家庭',e:'🏠',x:66,y:88,bg:'room',t:[0,1,2]}
+};
+const ACT={
+ class:{t:'认真听课',d:'老师讲得飞快，你努力跟上',fx:{gpa:5}},
+ cafe:{t:'找人拼桌吃午饭',d:'花 $5，认识新面孔',fx:{pop:4,cha:1,money:-5}},
+ library:{t:'安静自习',d:'把作业一口气写完',fx:{gpa:6,pop:-1}},
+ hall:{t:'在走廊闲逛',d:'说不定会撞见什么事',fx:{pop:2,cha:2}},
+ gym:{t:'挥汗锻炼',d:'跑步、举铁、拉伸',fx:{fit:6}},
+ field:{t:'跟着球队训练',d:'累，但很多人在看',fx:{fit:4,pop:3}},
+ parking:{t:'洗车打工',d:'一辆 $8，手会酸',fx:{money:28,fit:1}},
+ town:{t:'去餐馆打工',d:'端盘子也能练口语',fx:{money:32,cha:1}},
+ home:{t:'在家好好休息',d:'和寄宿家庭聊聊天',fx:{cha:2,gpa:2}}
+};
+const ACT2={
+ town:{t:'逛街买新衣服',d:'花 $30，焕然一新',fx:{cha:7,money:-30},req:{money:30}},
+ home:{t:'对着镜子练英语演讲',d:'口音一点点变地道',fx:{cha:4}}
+};
+const NEWS=[
+ ['cafe','🍕 食堂今天是披萨日！在食堂的收获翻倍'],
+ ['library','📖 图书馆新开了漫画区，今天在这里学习效果翻倍'],
+ ['gym','🏋️ 健身房到了新器材，今天锻炼效果翻倍'],
+ ['class','🧪 格莱姆斯老师今天心情不错（罕见！），听课效果翻倍'],
+ ['hall','📸 年鉴社在走廊抓拍，今天闲逛人气翻倍'],
+ ['field','🏈 球队公开训练，今天去球场收获翻倍'],
+ ['parking','🚗 校长的车被鸟“轰炸”了，洗车收入翻倍'],
+ ['town','🍦 冰淇淋店买一送一，小镇今天收获翻倍'],
+ ['home','🥞 寄宿家庭妈妈做了松饼早餐，在家休息效果翻倍']
+];
+/* ---------- 剧情 ---------- */
+const S=(who,txt)=>who+'|'+txt;
+const STORY={
+ ethan:[
+  {a:15,loc:['library','class','cafe','hall'],lines:['|午休时，伊森神秘兮兮地把你拉到角落。','ethan|机器人大赛还差一个队友……写代码、拧螺丝，你会哪个？'],
+   ch:[{t:'我数学还行，代码交给我',req:{gpa:35},fx:{gpa:4,aff:{ethan:12}},set:'robot',r:'ethan|太好了！我们的机器人就叫「饺子一号」！'},
+       {t:'我负责起名字和拉赞助',fx:{cha:3,aff:{ethan:8}},r:'ethan|社交担当！这正是我最缺的技能。'},
+       {t:'抱歉，最近太忙了',fx:{aff:{ethan:-5}},r:'ethan|哦……没事，我理解。'}]},
+  {a:38,loc:['hall','parking','cafe'],lines:['|走廊尽头一阵哄笑。几个高年级把伊森的书包倒扣进了垃圾桶。','ethan|……别过来，会连累你的。'],
+   ch:[{t:'帮他捡起来，陪他去找辅导员',fx:{aff:{ethan:12},cha:2},set:'helped_ethan',r:'ethan|谢谢你。真的。'},
+       {t:'冲他们喊：“真幼稚！”',req:{cha:35},fx:{pop:5,aff:{ethan:10}},set:'helped_ethan',r:'|那几个人愣住了，灰溜溜地走了。围观的人开始鼓掌。'},
+       {t:'假装没看见，快步走开',fx:{aff:{ethan:-15}},r:'ethan|……没事，我习惯了。'}]},
+  {a:62,loc:['library','town'],lines:['|图书馆快关门了，伊森盯着手机发呆。','ethan|舞会……我想邀请一个人，但我连开口都会结巴。'],
+   ch:[{t:'“那……你要不要和我一起去？”',fx:{aff:{ethan:15}},set:'rom_ethan',r:'ethan|等等，你是认真的吗？！……好！我是说——好的。咳。'},
+       {t:'“我来陪你练习邀请！”',fx:{cha:3,aff:{ethan:10}},r:'|他对着你练了二十遍。第二天，他成功约到了机器人社的安娜。'}]}
+ ],
+ ty:[
+  {a:0,loc:['gym','field'],lines:['ty|嘿，新同学！能帮我扶一下杠铃吗？我数到三。','|你手忙脚乱地扶住。他放下杠铃，咧嘴一笑。','ty|谢啦！我是泰勒，叫我泰就行。橄榄球队的。'],
+   ch:[{t:'“队长？太酷了！”',fx:{aff:{ty:8},pop:2},r:'ty|哈，其实压力大得要命。'},
+       {t:'“我也想练练，可以带我吗？”',fx:{fit:3,aff:{ty:10}},r:'ty|当然！明天早上六点，别迟到。开玩笑的，七点。'},
+       {t:'“我只是路过……”',fx:{aff:{ty:3}},r:'ty|那下次路过记得打招呼！'}]},
+  {a:20,loc:['field','gym'],lines:['|傍晚，泰拿着橄榄球冲你挥手。','ty|来，我教你传螺旋球。手指扣住缝线——对，就这样！'],
+   ch:[{t:'认真练到天黑',fx:{fit:5,aff:{ty:10}},r:'ty|你进步超快！下次选拔一定行。'},
+       {t:'拍他训练的视频发到网上',fx:{pop:6,aff:{ty:6}},r:'|视频小火了一把。他假装生气，嘴角却压不住。'}]},
+  {a:45,loc:['field','gym','parking'],lines:['|看台上，泰翻开一本速写本——每一页都是漫画。','ty|别告诉别人。我爸觉得橄榄球奖学金是我唯一的出路。'],
+   ch:[{t:'“画得太好了，你应该给自己一个机会”',fx:{aff:{ty:15}},set:'ty_art',r:'ty|……从来没有人这么跟我说过。'},
+       {t:'“我们一起做一本校园漫画吧！”',req:{cha:40},fx:{aff:{ty:12},pop:4},set:'ty_art',r:'ty|你写剧情，我来画？成交！'},
+       {t:'“你爸说得也有道理……”',fx:{aff:{ty:-6}},r:'ty|……嗯，大家都这么说。'}]},
+  {a:70,loc:['field','gym'],lines:['|夜里的球场空荡荡的，灯一盏盏熄灭。','ty|跟你在一起的时候，我不用当“队长”，只用当泰勒。','ty|我……能牵你的手吗？'],
+   ch:[{t:'轻轻牵住他的手',fx:{aff:{ty:15}},set:'rom_ty',r:'|星星很亮。你们谁都没说话，但谁都没松开。'},
+       {t:'“你永远是我最好的兄弟。”',fx:{aff:{ty:8}},r:'ty|兄弟！那说好了，一辈子。'}]}
+ ],
+ maddie:[
+  {a:0,loc:['field','cafe','hall','gym'],lines:['|拉拉队长练习转体时脚下一滑，摔了个屁股墩。','maddie|别看！……好吧，你都看到了。我是麦迪。'],
+   ch:[{t:'递上纸巾：“刚才那个转体其实很帅”',fx:{aff:{maddie:8},cha:1},r:'maddie|……你人还挺好的嘛。'},
+       {t:'“要我帮你数拍子吗？”',fx:{aff:{maddie:10},fit:2},r:'maddie|五、六、七、八！——哇，这次成了！'},
+       {t:'忍不住笑出声',fx:{aff:{maddie:-6},pop:1},r:'maddie|很好笑是吧？哼。'}]},
+  {a:20,loc:['cafe','hall','library'],lines:['maddie|格莱姆斯说我化学再不及格，就不能参加比赛了……','maddie|你能帮我补课吗？拜托拜托！'],
+   ch:[{t:'“包在我身上！”',req:{gpa:45},fx:{gpa:3,aff:{maddie:14}},r:'maddie|你讲得比老师还清楚！我请你喝奶昔！'},
+       {t:'“我们一起去求老师给次补考”',fx:{aff:{maddie:8,grimes:3}},r:'maddie|他居然同意了！你是怎么做到的？'},
+       {t:'“我自己都学不明白……”',fx:{aff:{maddie:2}},r:'maddie|好吧，那我们一起挂科。'}]},
+  {a:45,loc:['gym','field','hall'],lines:['|麦迪抱着被剪坏的比赛服，眼睛红红的。','maddie|我知道是谁干的。克洛伊她们……为什么总针对我？'],
+   ch:[{t:'陪她连夜把衣服缝好（花 $10）',req:{money:10},fx:{money:-10,aff:{maddie:14}},r:'maddie|凌晨一点，我们缝好了。这是我穿过最好看的比赛服。'},
+       {t:'“也许你可以先找克洛伊聊聊”',fx:{aff:{maddie:5,chloe:6},cha:2},r:'maddie|……好吧，我试试。'},
+       {t:'“直接告到校长那去！”',fx:{aff:{maddie:6},pop:-2},r:'|校长找了所有人谈话。珍珠帮开始对你翻白眼。'}]},
+  {a:70,loc:['field','gym','town'],lines:['|看台最高一排，晚霞把整个球场染成粉色。','maddie|所有人都觉得我必须完美。只有在你面前，我可以摔跤。','maddie|……我好像有点喜欢你。'],
+   ch:[{t:'“我也是。”',fx:{aff:{maddie:15}},set:'rom_maddie',r:'|她笑了，靠在你肩上。风里有青草的味道。'},
+       {t:'“我们做最好的朋友，好吗？”',fx:{aff:{maddie:6}},r:'maddie|嗯！最好的朋友。'}]}
+ ],
+ rox:[
+  {a:0,loc:['parking','hall','town'],lines:['|你一边走一边随口哼起一首中文歌。','rox|喂。那首歌——再哼一遍。','rox|我叫洛克茜，叫我 Rox。我的乐队缺个主唱。'],
+   ch:[{t:'大大方方唱完副歌',fx:{cha:4,aff:{rox:10}},r:'rox|……行，你有点东西。'},
+       {t:'“乐队？听起来很酷！”',fx:{aff:{rox:6}},r:'rox|是很酷。别光说，来听听。'},
+       {t:'“我五音不全的……”',fx:{aff:{rox:3}},r:'rox|骗谁呢。'}]},
+  {a:18,loc:['parking','town','hall'],lines:['rox|今晚车库排练。敢不敢来？'],
+   ch:[{t:'“来！”',fx:{cha:4,aff:{rox:12}},set:'band',r:'rox|欢迎加入「静电花园」。乐队之夜见。'},
+       {t:'“我得复习……”',fx:{gpa:2,aff:{rox:-3}},r:'rox|随你。门一直开着。'}]},
+  {a:42,loc:['parking','town'],lines:['|Rox 家的玉米卷餐车坏了。她要替爸爸打工还修车钱，排练全泡汤。','rox|乐队的事……先放一放吧。'],
+   ch:[{t:'借她 $50 先修车',req:{money:50},fx:{money:-50,aff:{rox:18}},r:'rox|……我会还你的。谢谢。'},
+       {t:'下课后去餐车帮忙',fx:{fit:2,aff:{rox:13}},r:'|你们一边卷玉米饼一边练歌，顾客们还以为是街头演出。'},
+       {t:'“那我们先自己练吧”',fx:{aff:{rox:-8}},r:'rox|……行吧。'}]},
+  {a:68,loc:['town','parking'],lines:['|夜里，Rox 坐在餐车顶上，把耳机分了你一半。','rox|我写了首新歌。……歌名是你的名字。'],
+   ch:[{t:'靠在她肩上，听完整首歌',fx:{aff:{rox:15}},set:'rom_rox',r:'|歌的最后一句是：“谢谢你从地球另一边来。”'},
+       {t:'“我们是最好的搭档。”',fx:{aff:{rox:8}},r:'rox|嗯。最好的搭档。'}]}
+ ],
+ chloe:[
+  {a:0,loc:['cafe','hall','class'],lines:['chloe|新来的，你知道这张桌子是谁的吗？','chloe|……开玩笑啦，坐吧。我是克洛伊。'],
+   ch:[{t:'坐下陪她们聊天',fx:{pop:4,aff:{chloe:8}},r:'chloe|你比我想的有意思。'},
+       {t:'夸她的发箍好看',req:{cha:22},fx:{aff:{chloe:11},cha:1},r:'chloe|有眼光！这是限量款。'},
+       {t:'“谢谢，不过我约了伊森”',fx:{aff:{chloe:2,ethan:3}},r:'chloe|书呆子？……随你。'}]},
+  {a:20,loc:['cafe','hall','town'],lines:['chloe|想加入「珍珠帮」吗？很简单——','chloe|帮我把这张截图发到年级群。关于麦迪的。'],
+   ch:[{t:'发了',fx:{pop:8,aff:{chloe:10,maddie:-20}},set:'betray',r:'|群里炸开了锅。你的关注数在涨，心里却有点发虚。'},
+       {t:'“先说清楚，截图是真的吗？”',req:{gpa:40},fx:{aff:{chloe:4},cha:3},r:'chloe|……P 的。好吧，你赢了，当我没说。'},
+       {t:'“这种事我不做。”',fx:{aff:{chloe:-5,maddie:5},cha:3},r:'chloe|无聊。'}]},
+  {a:42,loc:['town'],lines:['|小镇街角，克洛伊一个人坐在长椅上哭。','chloe|别看我……我爸妈要离婚了。家里吵得我只想出来。'],
+   ch:[{t:'陪她去吃冰淇淋（花 $8）',req:{money:8},fx:{money:-8,aff:{chloe:15}},r:'chloe|……谢谢。别告诉任何人我哭过。'},
+       {t:'“我爸妈以前也常吵架，我懂。”',fx:{aff:{chloe:12},cha:2},r:'chloe|原来不只我一个。'}]},
+  {a:68,loc:['cafe','town','hall'],lines:['chloe|我以前做了很多烂事。但你一直没放弃我。','chloe|你是第一个让我想当个好人的人。'],
+   ch:[{t:'“明天去跟麦迪道歉吧，我陪你。”',fx:{aff:{chloe:10,maddie:10}},set:'chloe_good',r:'|第二天，全校都看到了“珍珠女王”低头道歉。'},
+       {t:'轻轻握住她的手',fx:{aff:{chloe:15}},set:'rom_chloe',r:'chloe|……你的手好暖。'}]}
+ ],
+ grimes:[
+  {a:0,loc:['class'],lines:['grimes|林同学。在我的课上，迟到一分钟，就多写一页实验报告。','grimes|……不过第一天，可以原谅。下不为例。'],
+   ch:[{t:'“谢谢老师！我一定好好学。”',fx:{gpa:2,aff:{grimes:8}},r:'grimes|嗯。说到做到。'},
+       {t:'“美国学校都这么严吗？”',fx:{aff:{grimes:3}},r:'grimes|只有我这么严。'}]},
+  {a:18,loc:['class','library'],lines:['grimes|你上次的实验报告……还行。','grimes|周四放学有额外加分实验，来不来随你。'],
+   ch:[{t:'当然去',fx:{gpa:6,aff:{grimes:10}},r:'|实验室里，他难得露出了一点点笑容。'},
+       {t:'带上麦迪一起去',fx:{gpa:4,aff:{grimes:6,maddie:6}},r:'grimes|两个人，烧杯别打碎。'},
+       {t:'不去了',fx:{aff:{grimes:-3}},r:'grimes|随你。'}]},
+  {a:38,loc:['class','library','hall'],lines:['|你帮他搬教具，箱子里滑出一张老照片：年轻的他留着莫西干头，正在疯狂打鼓。','grimes|……1988 年，“硫酸铜”乐队。这事传出去，你的期末成绩就是零。'],
+   ch:[{t:'“老师，你也太酷了吧！”',fx:{aff:{grimes:12}},set:'grimes_punk',r:'grimes|……那时候确实挺酷的。'},
+       {t:'“我会保密的。”',fx:{aff:{grimes:10}},set:'grimes_punk',r:'grimes|好学生。'},
+       {t:'偷偷拍了张照片',fx:{pop:6,aff:{grimes:-15}},r:'grimes|我看见了。删掉。'}]},
+  {a:62,loc:['class','library'],lines:['grimes|我教了三十年书，很少写推荐信。','grimes|……这封给你。别让我丢脸。'],
+   ch:[{t:'“我不会的，老师。”',fx:{gpa:8,aff:{grimes:10}},set:'rec',r:'|信封上，是他工工整整的签名。'}]}
+ ]
+};
+const TALK={
+ ty:[['ty|今天食堂有玉米热狗！一起去抢？',[['冲！',{aff:{ty:6},money:-3}],['问他训练累不累',{aff:{ty:5}}]]],
+     ['ty|教练说我传球太保守。你觉得呢？',[['“大胆一点！”',{aff:{ty:6}}],['“稳一点也挺好”',{aff:{ty:4}}]]],
+     ['ty|周末想不想去看场电影？我请客！',[['好呀！',{aff:{ty:7},pop:1}],['下次吧，要复习',{gpa:2,aff:{ty:2}}]]]],
+ maddie:[['maddie|新口号我想了三个，你帮我选！',[['选最燃的那个',{aff:{maddie:6},pop:1}],['自己编了一个中文口号',{aff:{maddie:7},cha:2}]]],
+     ['maddie|你觉得我今天的发型怎么样？',[['“超适合你”',{aff:{maddie:6}}],['“和平时一样好看”',{aff:{maddie:5}}]]],
+     ['maddie|陪我跑两圈？一个人跑好无聊。',[['一起跑',{fit:3,aff:{maddie:6}}],['给她加油',{aff:{maddie:4}}]]]],
+ ethan:[['ethan|我在给机器人写笑话模块。中国有什么冷笑话？',[['讲一个谐音梗',{aff:{ethan:6},cha:1}],['帮他调程序',{gpa:3,aff:{ethan:5}}]]],
+     ['ethan|这道题我卡了一小时……',[['一起研究',{gpa:3,aff:{ethan:6}}],['拉他去食堂补充能量',{aff:{ethan:5},money:-4}]]],
+     ['ethan|你会下围棋吗？我一直想学。',[['教他',{aff:{ethan:7}}],['“我只会五子棋”',{aff:{ethan:4}}]]]],
+ rox:[['rox|这段 riff 怎么样？',[['跟着节奏点头',{aff:{rox:6}}],['提议加一点二胡味',{aff:{rox:7},cha:2}]]],
+     ['rox|别站着，过来帮我抬音箱。',[['二话不说就抬',{fit:2,aff:{rox:6}}],['“我是主唱，不负责搬运”',{aff:{rox:3}}]]],
+     ['rox|我讨厌那些装模作样的派对。',[['“我也是”',{aff:{rox:6}}],['“偶尔去一次也挺好玩”',{aff:{rox:3},pop:1}]]]],
+ chloe:[['chloe|听说没？橄榄球队有人要转学了。',[['“真的假的？”',{aff:{chloe:5},pop:2}],['“别乱传哦”',{aff:{chloe:2},cha:2}]]],
+     ['chloe|帮我拍张照，要显瘦的角度。',[['蹲下来拍出大长腿',{aff:{chloe:7}}],['随手拍一张',{aff:{chloe:2}}]]],
+     ['chloe|你那件外套哪买的？还不错嘛。',[['“小镇的古着店”',{aff:{chloe:5},cha:1}],['“我妈从中国寄来的”',{aff:{chloe:6}}]]]],
+ grimes:[['grimes|林同学，元素周期表第 26 号是什么？',[['铁！',{gpa:2,aff:{grimes:6}}],['……金？',{aff:{grimes:1}}]]],
+     ['grimes|作业写完了吗？',[['递上写好的作业',{gpa:2,aff:{grimes:6}}],['“还差一点……”',{aff:{grimes:-2}}]]],
+     ['grimes|你们中国学生数学都这么好吗？',[['“我们也会挂科的”',{aff:{grimes:5}}],['“当然！”',{aff:{grimes:3},pop:1}]]]]
+};
+/* 随机地点小事件 */
+const RAND={
+ hall:[{lines:['|你的储物柜又卡住了，里面是你的午饭。'],ch:[{t:'用力踹一脚',req:{fit:30},fx:{pop:3},r:'|“砰！”柜门弹开，旁边的人吹起口哨。'},{t:'找路过的同学帮忙',fx:{pop:2,cha:1},r:'|你顺便交到了一个新朋友。'}]},
+       {lines:['|地上有一个钱包，里面有 $40 和一张学生证。'],ch:[{t:'交到失物招领处',fx:{cha:3,pop:3},r:'|失主第二天在全校广播里感谢了你。'},{t:'……拿去买午饭',fx:{money:40,pop:-6},set:'wallet',r:'|你一整天都觉得有人在看你。'}]}],
+ cafe:[{lines:['|“食物大战！！！”有人大喊，一块土豆泥飞过你头顶。'],ch:[{t:'抄起餐盘加入战斗',fx:{pop:6,gpa:-1},r:'|你一勺命中橄榄球队的后卫，全场欢呼。'},{t:'钻到桌子底下',fx:{fit:1},r:'|你干干净净地活了下来。'}]},
+       {lines:['|你带的饺子引来一群人围观：“那是什么？看起来好好吃！”'],ch:[{t:'大方分享',fx:{pop:6,cha:2},r:'|“饺子交换生”这个外号就这么传开了。'},{t:'自己吃完',fx:{fit:1},r:'|真香。'}]}],
+ class:[{lines:['|老师突然点名：“交换生，你来回答这题！”'],ch:[{t:'站起来大声回答',req:{gpa:35},fx:{gpa:3,pop:3},r:'|“完全正确！”同学们投来佩服的眼神。'},{t:'硬着头皮猜一个',fx:{cha:1},r:'|错了，但你的英语发音被老师夸了。'}]}],
+ gym:[{lines:['|体育课打躲避球，对面的大个子盯上了你。'],ch:[{t:'正面接球！',req:{fit:35},fx:{pop:5,fit:2},r:'|你稳稳接住，反手把他砸出局！'},{t:'灵活躲闪',fx:{fit:3},r:'|你躲到了最后一个，虽然还是出局了。'}]}],
+ parking:[{lines:['|一个学长的车发动不了，喊你帮忙推一把。'],ch:[{t:'撸起袖子推车',fx:{fit:3,pop:2},r:'|车终于发动了，他按了两声喇叭致谢。'},{t:'帮他查一下怎么搭电',fx:{gpa:2,pop:1},r:'|你在手机上找到了教程。'}]}],
+ town:[{lines:['|街头艺人把麦克风递给你：“来一首？”'],ch:[{t:'唱一首中文流行歌',fx:{cha:5,pop:3},r:'|路人们围了一圈，有人给你录了视频。'},{t:'笑着摆手',fx:{},r:'|也许下次吧。'}]}],
+ home:[{lines:['|寄宿家庭的妈妈问你能不能教全家包饺子。'],ch:[{t:'当然！',fx:{cha:3,money:10},r:'|饺子长得奇形怪状，但大家都很开心。她偷偷塞给你 $10 零花钱。'},{t:'下次吧，有点累',fx:{gpa:1},r:'|你早早睡了。'}]}],
+ field:[{lines:['|看台上几个女生在给球队拍照，有人招呼你一起入镜。'],ch:[{t:'比个耶',fx:{pop:4},r:'|照片被发在学校账号上了。'},{t:'躲开镜头',fx:{},r:'|低调是金。'}]}],
+ library:[{lines:['|你在书架角落发现有人睡着了，口水快流到书上。'],ch:[{t:'轻轻叫醒他',fx:{cha:2},r:'|他是学生会主席，对你千恩万谢。'},{t:'偷偷把书挪开',fx:{gpa:1},r:'|你拯救了一本珍贵的书。'}]}]
+};
+const NOTES=[
+ {loc:'library',lines:['|你翻开一本 2001 年的毕业纪念册，一张泛黄的纸条掉了出来。','|“致下一个从远方来的人：别怕。第二张纸条在 237 号储物柜。—— L”'],t:'图书馆的纸条'},
+ {loc:'hall',lines:['|你鬼使神差地走到 237 号储物柜。门缝里塞着第二张纸条。','|“你找到了！最后一张，在球场看台第七排底下。—— L”'],t:'储物柜的纸条'},
+ {loc:'field',lines:['|看台第七排底下，用胶带粘着一个小铁盒的钥匙和第三张纸条。','|“舞会那晚，来看台底下。我留了点东西给你。—— L”'],t:'看台下的纸条'}
+];
+const QUIZ_EASY=[['7 × 8 = ?',['56','54'],0],['美国高中最后一年叫？',['Senior','Junior'],0],['水的化学式是？',['H₂O','CO₂'],0],['美国国庆日是几月几号？',['7月4日','10月1日'],0],['15 + 27 = ?',['42','41'],0],['“Homecoming” 是指？',['返校节','回家吃饭'],0],['100 ÷ 4 = ?',['25','20'],0],['NaCl 是什么？',['食盐','白糖'],0],['美国的首都是？',['华盛顿','纽约'],0],['2 的 5 次方 = ?',['32','25'],0]];
+const QUIZ_HARD=[['氧气的元素符号？',['O','Ox','Og','Om'],0],['13 × 7 = ?',['91','81','97','87'],0],['“GPA 4.0” 意味着？',['全A','及格','全B','挂科'],0],['光速约为每秒多少公里？',['30万','3万','300万','3000'],0],['铁生锈是什么反应？',['氧化','还原','中和','蒸发'],0],['√144 = ?',['12','14','11','16'],0],['美国独立宣言哪年签署？',['1776','1867','1492','1812'],0],['pH = 7 的溶液是？',['中性','酸性','碱性','剧毒'],0],['一年有几个闰秒？',['不固定','1','4','0'],0],['36 的 25% 是？',['9','6','12','8'],0]];
+const ENDINGS={
+ love_ty:{e:'🏈💕',t:'和泰勒在一起',bg:'field',who:'ty',d:'舞会结束后，泰勒把速写本送给了你。最后一页，画的是你们牵手站在球场上。他告诉爸爸：他想去读艺术学院。'},
+ love_maddie:{e:'📣💕',t:'和麦迪在一起',bg:'prom',who:'maddie',d:'麦迪在舞池中央拉住了你。那一晚她没有一次在意自己完不完美。毕业时，她在你的纪念册上写：“谢谢你接住摔跤的我。”'},
+ love_ethan:{e:'🤖💕',t:'和伊森在一起',bg:'prom',who:'ethan',d:'伊森紧张得踩了你三次脚，却一直在笑。“饺子一号”在全州大赛拿了冠军，奖杯上刻着你们两个人的名字。'},
+ love_rox:{e:'🎸💕',t:'和 Rox 在一起',bg:'town',who:'rox',d:'那首以你名字命名的歌在小镇电台放了整整一个夏天。临走那天，Rox 开着餐车来机场送你：“地球另一边，等我巡演。”'},
+ love_chloe:{e:'💎💕',t:'和克洛伊在一起',bg:'prom',who:'chloe',d:'“珍珠女王”解散了珍珠帮。全校都在八卦你们，她第一次一点也不在乎。'},
+ secret:{e:'🕰️',t:'时间胶囊',bg:'field',who:null,d:'铁盒里是一张 2001 年的照片：一个中国女孩站在枫岭高中门口，笑得和你一模一样。背面写着：“给我未来的孩子——L（林）”。原来，妈妈当年也是这里的交换生。'},
+ king:{e:'👑',t:'舞会之王',bg:'prom',who:null,d:'聚光灯打在你身上，王冠落在头顶。一个学期前没人记得你的名字，现在全校都在喊：“Leo！Leo！”'},
+ rockstar:{e:'🎤',t:'乐队主唱',bg:'town',who:'rox',d:'「静电花园」签下了第一场正式巡演。海报上，你站在最中间，手握麦克风。'},
+ mvp:{e:'🏆',t:'橄榄球 MVP',bg:'field',who:'ty',d:'你是枫岭高中历史上第一个当上首发的交换生。赛季最佳球员的奖杯，你寄回了中国。'},
+ scholar:{e:'🎓',t:'常春藤学霸',bg:'library',who:'grimes',d:'四月，一封来自常春藤名校的录取信寄到了寄宿家庭。格莱姆斯老师看了一眼，说：“还行。”然后转身偷偷擦了擦眼镜。'},
+ expelled:{e:'⚠️',t:'作弊被抓：留校察看',bg:'class',who:'grimes',d:'作弊的事传遍了全校。你在留校察看中度过了最后几周，舞会那晚，只能在家里看别人的照片。'},
+ loner:{e:'🌧️',t:'边缘人',bg:'room',who:null,d:'这个学期像一场没人看见的雨。你在房间里听着窗外舞会的音乐——也许下一次，可以勇敢一点。'},
+ ordinary:{e:'⭐',t:'平凡而闪亮的一学期',bg:'hall',who:'ethan',d:'没有王冠，没有奖杯，但你有了几个真心的朋友和一肚子故事。这就是最真实的美国高中。'}
+};
+const END_ORDER=['love_ty','love_maddie','love_ethan','love_rox','love_chloe','secret','king','rockstar','mvp','scholar','expelled','loner','ordinary'];
+const ACH={
+ first:['🎒','初来乍到','度过第一天'],social:['🦋','社交蝴蝶','认识全部 6 个人'],star:['🌟','万人迷','人气达到 80'],brain:['🧠','学神','成绩达到 90'],iron:['🦾','铁人','体能达到 80'],rich:['💰','小富翁','同时拥有 $200'],
+ throw5:['🎯','完美传球','传球 5 投 5 中'],quiz:['💯','满分王','考试全对'],rhythm:['🥁','节奏大师','节奏游戏 90% 以上'],sayno:['🙅','我说不','在派对上拒绝来路不明的杯子'],brave:['🛡️','挺身而出','反击霸凌'],notes:['🔍','寻宝者','找到全部 3 张神秘纸条'],crush:['💗','心动','第一次确认心意'],honest:['😇','诚实','拒绝作弊']
+};
+/* ========== 状态 ========== */
+let G=null,META=load('hs_meta_v1')||{end:{},ach:{},runs:0};
+function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function save(){if(G)localStorage.setItem('hs_save_v1',JSON.stringify(G));localStorage.setItem('hs_meta_v1',JSON.stringify(META))}
+function newGame(){
+ const aff={},story={};for(const k in NPC){aff[k]=0;story[k]=0}
+ G={day:1,slot:0,st:{pop:10,gpa:25,cha:15,fit:15,money:40},aff,story,met:{},flags:{},notes:0,unlock:0,hot:null,news:'',npcAt:{},dayLog:{},weekDone:{},promDate:null,done:{},seed:Math.floor(Math.random()*1e9),talked:{}};
+ rollDay();save();
+}
+let rs=1;function rnd(){rs=(rs*16807)%2147483647;return (rs-1)/2147483646}
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function rollDay(){
+ const pool=NEWS.filter(n=>!LOC[n[0]].lock||LOC[n[0]].lock<=G.unlock);
+ const n=pool[(G.day*7+G.seed)%pool.length];G.hot=n[0];G.news=n[1];G.dayLog={};G.talked={};rollNpc();
+}
+function rollNpc(){
+ rs=(G.seed+G.day*31+G.slot*7)%2147483646+1;
+ G.npcAt={};
+ for(const k in NPC){const N=NPC[k];let opts=(G.slot==2?N.eve:N.like).filter(l=>open(l));if(!opts.length)continue;
+  if(rnd()<.15&&G.slot<2)continue;G.npcAt[k]=opts[Math.floor(rnd()*opts.length)]}
+}
+function open(l){const L=LOC[l];return (!L.lock||L.lock<=G.unlock)&&L.t.includes(G.slot)}
+function stage(v,k){if(G&&G.flags['rom_'+k])return '恋人';return v>=85?'挚友':v>=60?'好友':v>=35?'朋友':v>=15?'认识':'陌生'}
+/* ========== 渲染 ========== */
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==id||(id!='title'&&s.id=='game'&&false)));$('#'+id).classList.add('on')}
+function hud(){
+ const w=Math.ceil(G.day/5);$('#hday').textContent=`第${w}周 · ${WD[(G.day-1)%5]}`;
+ const s=$('#hslot');s.textContent=SLOTE[G.slot]+' '+SLOTS[G.slot];s.className='slot'+(G.slot==2?' n':'');
+ $('#hleft').textContent=G.day<DAYS?`舞会倒计时 ${DAYS-G.day} 天`:'今晚舞会！';
+ $('#hmoney').textContent='$'+G.st.money;
+ $('#stats').innerHTML=Object.entries(STATS).map(([k,[n,e,c]])=>`<div class="st" id="st_${k}">${e} ${n}<span class="v">${G.st[k]}</span><div class="bar"><i style="width:${G.st[k]}%;background:${c}"></i></div></div>`).join('');
+ const g=weekGoals();$('#gdot').classList.toggle('on',g.goals.every(x=>x.ok)&&!G.weekDone[g.w]);
+}
+function por(k){return `assets/npc_${k}.webp`}
+function renderMap(){
+ hud();const m=$('#map');m.querySelectorAll('.pin').forEach(p=>p.remove());
+ const here={};for(const k in G.npcAt)(here[G.npcAt[k]]=here[G.npcAt[k]]||[]).push(k);
+ let i=0;
+ for(const l in LOC){const L=LOC[l];const locked=L.lock&&L.lock>G.unlock,closed=!locked&&!L.t.includes(G.slot);
+  const b=document.createElement('button');b.className='pin'+(locked?' lock':closed?' closed':'')+(G.hot==l&&!locked&&!closed?' hot':'');
+  b.style.left=L.x+'%';b.style.top=L.y+'%';b.style.animationDelay=(i++*0.04)+'s';
+  const faces=(here[l]||[]).map(k=>`<span class="face${storyReady(k,l)?' bang':''}" style="background-image:url(${por(k)});background-color:${NPC[k].c}"></span>`).join('');
+  b.innerHTML=`<div class="faces">${faces}</div><div class="lb"><span class="e">${locked?'🔒':closed?'💤':L.e}</span>${L.n}${G.hot==l&&!locked&&!closed?' ✨':''}</div><div class="tail"></div>`;
+  b.onclick=()=>locked?toast(L.lock==1?'完成第 1 周目标后解锁':'完成第 2 周目标后解锁'):closed?toast(G.slot==2?'晚上关门了，去别处看看':'这个时间还没开'):openLoc(l);
+  m.appendChild(b)}
+}
+function storyReady(k,l){const s=STORY[k][G.story[k]];return s&&G.aff[k]>=s.a&&s.loc.includes(l)}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+function closeSheet(){$('#sheet').classList.remove('on');$('#shade').classList.remove('on')}
+$('#shade').onclick=closeSheet;
+function fxStr(fx,mult){const o=[];for(const k in fx){if(k=='aff')continue;const v=Math.round(fx[k]*(mult&&fx[k]>0?mult:1));if(!v)continue;o.push(k=='money'?(v>0?'+$'+v:'-$'+(-v)):(v>0?'+':'')+v+STATS[k][1])}return o.join(' ')}
+let BUSY=false;
+function openLoc(l){if(BUSY)return;
+ const L=LOC[l],hot=G.hot==l?2:1;
+ let h=`<div class="hd" style="background-image:url(assets/bg_${L.bg}.webp)"><h3>${L.e} ${L.n}</h3><button class="x" onclick="closeSheet()">✕</button>${hot>1?'<span class="tag">✨ 今日热点 收获×2</span>':''}</div>`;
+ for(const k in G.npcAt){if(G.npcAt[k]!=l)continue;const N=NPC[k];const rdy=storyReady(k,l);const v=G.aff[k];
+  h+=`<button class="opt" data-npc="${k}"><span class="ic" style="background-image:url(${por(k)});background-color:${N.c}"></span><span class="tx"><b>${G.met[k]?'找'+N.n.split(' ')[0]+'聊聊':'认识 '+N.n}${rdy?'<span class="bang">新剧情</span>':''}</b><small>${G.met[k]?stage(v,k)+' · 好感 '+v:N.bio}</small><div class="hb"><i style="width:${v}%"></i></div></span></button>`;
+  if(G.day>=16&&G.met[k]&&k!='grimes'&&!G.promDate&&!G.flags['ask_'+k])h+=`<button class="opt" data-ask="${k}"><span class="ic">💌</span><span class="tx"><b>邀请${N.n.split(' ')[0]}当舞伴</b><small>好感越高越可能答应</small></span></button>`;
+ }
+ const acts=[ACT[l]];if(ACT2[l])acts.push(ACT2[l]);
+ acts.forEach((a,i)=>{const ok=!a.req||meets(a.req);h+=`<button class="opt${ok?'':' dis'}" data-act="${i}"><span class="ic">${i?'🛍️':L.e}</span><span class="tx"><b>${a.t}</b><small>${ok?a.d:reqStr(a.req)}</small></span><span class="gain">${fxStr(a.fx,hot)}</span></button>`});
+ const sh=$('#sheet');sh.innerHTML=h;sh.scrollTop=0;sh.classList.add('on');$('#shade').classList.add('on');
+ sh.querySelectorAll('[data-npc]').forEach(b=>b.onclick=()=>{closeSheet();talk(b.dataset.npc,l)});
+ sh.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{closeSheet();askProm(b.dataset.ask,l)});
+ sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const a=acts[+b.dataset.act];if(a.req&&!meets(a.req)){toast(reqStr(a.req));return}closeSheet();doAct(l,a,hot)});
+}
+function meets(r){for(const k in r){if(k=='money'?G.st.money<r[k]:G.st[k]<r[k])return false}return true}
+function reqStr(r){return '需要'+Object.entries(r).map(([k,v])=>k=='money'?'$'+v:STATS[k][0]+' '+v).join('、')}
+/* ========== 效果 ========== */
+function apply(fx,mult){
+ if(!fx)return;const fl=[];
+ for(const k in fx){
+  if(k=='aff'){for(const n in fx.aff){const v=fx.aff[n];const before=G.aff[n];G.aff[n]=Math.max(0,Math.min(100,before+v));G.met[n]=1;fl.push([`${v>0?'💗+':'💔'}${v} ${NPC[n].n.split(' ')[0]}`,v>0?'love':'neg']);
+    const sb=stage(before,n),sa=stage(G.aff[n],n);if(sa!=sb&&v>0)setTimeout(()=>toast(`${NPC[n].n.split(' ')[0]} 关系升级：${sa}！`),900)}continue}
+  let v=fx[k];if(mult&&v>0)v=Math.round(v*mult);if(!v)continue;
+  if(k=='money'){G.st.money=Math.max(0,G.st.money+v);fl.push([v>0?`💵 +$${v}`:`💸 -$${-v}`,v>0?'pos':'neg'])}
+  else{const b=G.st[k];G.st[k]=Math.max(0,Math.min(100,b+v));v=G.st[k]-b;if(!v)continue;fl.push([`${STATS[k][1]} ${STATS[k][0]} ${v>0?'+':''}${v}`,v>0?'pos':'neg'])}
+  G.dayLog[k]=(G.dayLog[k]||0)+v;
+ }
+ floats(fl);hud();
+ for(const k in fx)if(STATS[k]){const e=$('#st_'+k);if(e){e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
+ checkAch();
+}
+function floats(list){const c=$('#floats');list.forEach((f,i)=>setTimeout(()=>{const d=document.createElement('div');d.className='fl '+f[1];d.textContent=f[0];c.appendChild(d);setTimeout(()=>d.remove(),1700)},i*180))}
+function ach(id){if(META.ach[id])return;META.ach[id]=1;save();const a=ACH[id];setTimeout(()=>toast(`🏆 成就解锁：${a[0]} ${a[1]}`),400)}
+function checkAch(){const s=G.st;if(Object.keys(G.met).length>=6)ach('social');if(s.pop>=80)ach('star');if(s.gpa>=90)ach('brain');if(s.fit>=80)ach('iron');if(s.money>=200)ach('rich');if(G.notes>=3)ach('notes');if(ROM.some(k=>G.flags['rom_'+k]))ach('crush')}
+/* ========== 场景引擎 ========== */
+let SC=null;
+function scene(ev,done){
+ SC={ev,i:0,done};show('scene');$('#game').classList.add('on');
+ $('#sbg').style.backgroundImage=`url(assets/bg_${ev.bg}.webp)`;
+ $('#sloc').textContent=ev.place||(LOC[ev.loc]?LOC[ev.loc].e+' '+LOC[ev.loc].n:'');
+ $('#stime').textContent=`第${G.day}天 · ${SLOTS[G.slot]}`;
+ step();
+}
+function setPor(k){const p=$('#por');if(k&&NPC[k]){if(p.dataset.k!=k){p.classList.remove('on');void p.offsetWidth;$('#pimg').src=por(k);$('#pnm').textContent=NPC[k].full;p.dataset.k=k;p.style.display='block';p.classList.add('on')}
+  $('#phs').textContent=k=='grimes'?'好感 '+G.aff[k]:'💗 '+G.aff[k];}else if(k===null){p.classList.remove('on');p.dataset.k='';}}
+function line(raw){const i=raw.indexOf('|');return [raw.slice(0,i),raw.slice(i+1)]}
+function step(){
+ const {ev}=SC;const box=$('#box');
+ if(SC.i<ev.lines.length){
+  const [w,t]=line(ev.lines[SC.i]);
+  if(NPC[w])setPor(w);else if(SC.i==0&&!ev.who)setPor(null);
+  if(ev.who&&SC.i==0&&!NPC[w])setPor(ev.who);
+  const nm=w=='me'?'你':NPC[w]?NPC[w].n:w=='brad'?'布拉德':w=='mom'?'妈妈':w=='host'?'寄宿家庭妈妈':'';
+  const last=SC.i==ev.lines.length-1&&ev.ch&&ev.ch.length;
+  box.innerHTML=`${nm?`<div class="who${w=='me'?' me':''}">${nm}</div>`:''}<div class="txt${nm?'':' nar'}">${t}</div>`+(last?chHtml(ev.ch):'<div class="more">点击继续 ▼</div>');
+  box.style.animation='none';void box.offsetWidth;box.style.animation='';
+  if(last){box.querySelectorAll('.ch').forEach((b,j)=>b.onclick=e=>{e.stopPropagation();choose(ev.ch[j])});box.onclick=null}
+  else box.onclick=()=>{SC.i++;step()};
+  $('#scene').onclick=last?null:()=>{SC.i++;step()};
+  box.onclick=null;
+ }else{endScene()}
+}
+function chHtml(ch){return '<div class="chs">'+ch.map(c=>{const ok=!c.req||meets(c.req);return `<button class="ch${ok?'':' dis'}">${c.t}${c.req?`<span class="rq">${ok?'✓ ':'🔒 '}${reqStr(c.req)}</span>`:''}</button>`}).join('')+'</div>'}
+function choose(c){
+ if(c.req&&!meets(c.req)){toast(reqStr(c.req));return}
+ $('#scene').onclick=null;
+ if(c.set)G.flags[c.set]=1;
+ if(c.ach)ach(c.ach);
+ if(c.mini){runMini(c.mini,score=>{show('scene');$('#game').classList.add('on');const res=c.after(score);apply(res.fx);reply(res.r,res.next)});return}
+ apply(c.fx,c.mult);
+ if(c.go){const r=c.go();if(r)return}
+ reply(c.r,c.next);
+}
+function reply(r,next){
+ if(next){SC.ev=typeof next=='function'?next():next;SC.i=0;if(SC.ev.bg)$('#sbg').style.backgroundImage=`url(assets/bg_${SC.ev.bg}.webp)`;step();return}
+ if(!r){endScene();return}
+ const [w,t]=line(r);if(NPC[w])setPor(w);
+ const nm=w=='me'?'你':NPC[w]?NPC[w].n:w=='brad'?'布拉德':w=='mom'?'妈妈':'';
+ const box=$('#box');box.innerHTML=`${nm?`<div class="who">${nm}</div>`:''}<div class="txt${nm?'':' nar'}">${t}</div><div class="more">点击继续 ▼</div>`;
+ box.style.animation='none';void box.offsetWidth;box.style.animation='';
+ setTimeout(()=>{$('#scene').onclick=()=>endScene()},250);
+}
+function endScene(){$('#scene').onclick=null;const d=SC&&SC.done;SC=null;$('#por').classList.remove('on');$('#por').dataset.k='';$('#scene').classList.remove('on');save();if(d)d()}
+/* ========== 行动 ========== */
+function talk(k,l){
+ const first=!G.met[k];G.met[k]=1;const s=STORY[k][G.story[k]];
+ if(s&&G.aff[k]>=s.a&&s.loc.includes(l)){
+  G.story[k]++;scene({bg:LOC[l].bg,loc:l,who:k,lines:s.lines,ch:s.ch},advance);return}
+ const t=TALK[k][(G.day+G.slot+(G.talked[k]||0))%TALK[k].length];G.talked[k]=(G.talked[k]||0)+1;
+ const near=s?(s.a>G.aff[k]?`|（再提升 ${s.a-G.aff[k]} 点好感，${NPC[k].n.split(' ')[0]}会有新剧情）`:`|（${NPC[k].n.split(' ')[0]}的下一段剧情发生在：${s.loc.map(x=>LOC[x].n).join(' / ')}）`):null;
+ scene({bg:LOC[l].bg,loc:l,who:k,lines:[t[0]],ch:t[1].map(([tt,fx])=>({t:tt,fx}))},()=>{if(near&&Math.random()<.5)toast(near.slice(1));advance()});
+}
+function doAct(l,a,hot){
+ const rr=Math.random();if(l=='gym'||l=='field')G.flags.worked=1;
+ // 神秘纸条
+ const nt=NOTES[G.notes];
+ if(nt&&nt.loc==l&&G.day>=3&&rr<.45){G.notes++;apply(a.fx,hot);scene({bg:LOC[l].bg,loc:l,lines:nt.lines.concat([`|🔍 神秘纸条 ${G.notes}/3`])},advance);return}
+ const pool=RAND[l];
+ if(pool&&rr<.4){const ev=pick(pool);apply(a.fx,hot);setTimeout(()=>scene({bg:LOC[l].bg,loc:l,lines:ev.lines,ch:ev.ch},advance),500);return}
+ if(l=='gym'||l=='field')G.flags.worked=1;
+ apply(a.fx,hot);
+ const flavor={class:'你记了满满三页笔记。',cafe:'今天的午餐是神秘肉饼，你勇敢地吃完了。',library:'窗外的阳光正好，作业写得飞快。',hall:'储物柜前人来人往，你认识了几张新面孔。',gym:'汗水湿透了 T 恤，镜子里的你好像结实了一点。',field:'教练冲你点了点头。',parking:'车洗得锃亮，车主多给了你小费。',town:'老板夸你干活利落。',home:'寄宿家庭的狗趴在你脚边睡着了。'};
+ setTimeout(()=>{toast(a.t+' · '+(a===ACT2[l]?'焕然一新！':flavor[l]));advance()},700);
+}
+function askProm(k,l){
+ G.flags['ask_'+k]=1;G.met[k]=1;const v=G.aff[k];const yes=v>=70||G.flags['rom_'+k];
+ const N=NPC[k];
+ scene({bg:LOC[l].bg,loc:l,who:k,lines:['me|那个……春季舞会，你愿意当我的舞伴吗？',yes?`${k}|……我还以为你永远不会问呢！当然愿意！`:`${k}|啊……对不起，我已经答应别人了。不过我们还是朋友，对吧？`]},()=>{
+  if(yes){G.promDate=k;apply({aff:{[k]:8},pop:3});toast(`💌 ${N.n.split(' ')[0]}答应做你的舞伴了！`)}else apply({aff:{[k]:-3}});advance()});
+}
+/* ========== 时间推进 ========== */
+function advance(){
+ save();
+ G.slot++;
+ if(G.slot>2){dayEnd();return}
+ rollNpc();save();
+ if(!triggerScheduled())renderMap();
+}
+function dayEnd(){
+ if(G.day==1)ach('first');
+ const log=Object.entries(G.dayLog).filter(([k,v])=>v).map(([k,v])=>`<span class="${v>0?'p':'n'}">${k=='money'?'💵 '+(v>0?'+$':'-$')+Math.abs(v):STATS[k][1]+' '+(v>0?'+':'')+v}</span>`).join('');
+ const nd=G.day+1;
+ if(nd>DAYS){return}
+ G.day=nd;G.slot=0;
+ const wEnd=(nd-1)%5==0;
+ rollDay();save();
+ const g=weekGoals(nd-1);
+ const tip=TEASE[nd]||'';
+ BUSY=true;setTimeout(()=>modal(`<div class="em">🌙</div><h2>第 ${nd-1} 天结束</h2><div class="sub">${['今天也辛苦了','明天又是新的一天','美国的月亮好像也挺圆','又离舞会近了一天'][nd%4]}</div><div class="sumrow">${log||'<span>平静的一天</span>'}</div>
+  <div class="news"><div class="t">📢 明日校园 · 第 ${nd} 天</div>${G.news}${tip?`<br>📌 ${tip}`:''}</div>
+  <button class="big" id="mok">迎接第 ${nd} 天 ☀️</button>`,()=>{if(wEnd)weekReview(Math.ceil((nd-1)/5),()=>{if(!triggerScheduled())renderMap()});else if(!triggerScheduled())renderMap()}),800);
+}
+const TEASE={3:'今天下午：橄榄球队公开选拔！',5:'今天上午化学小测，晚上克洛伊家开派对',8:'今天早上……好像有人在议论你',10:'今晚是返校节比赛日！',12:'下午停车场好像不太平',13:'今晚会有人找你……',14:'今天上午期中考试！',15:'今晚小镇乐队之夜',16:'舞会邀请周开始了',18:'今晚泰勒家后院篝火派对',20:'今晚就是春季舞会！'};
+function modal(html,onok){BUSY=false;const m=$('#modal');m.innerHTML=`<div class="card">${html}</div>`;m.classList.add('on');const b=m.querySelector('#mok');if(b)b.onclick=()=>{m.classList.remove('on');onok&&onok()}}
+/* ========== 周目标 ========== */
+function weekGoals(day){
+ const d=day||G.day;const w=Math.min(4,Math.ceil(d/5));const s=G.st,f=G.flags;
+ const maxAff=Math.max(...Object.values(G.aff)),n60=Object.values(G.aff).filter(v=>v>=60).length;
+ const W={1:{goals:[['认识 3 个人',Object.keys(G.met).length>=3,Object.keys(G.met).length+'/3'],['成绩达到 35',s.gpa>=35,s.gpa+'/35'],['去健身房或球场锻炼一次',!!f.worked||s.fit>=25,'']],rew:'解锁 🏈橄榄球场 + 🚗停车场，+$30',fx:{money:30},unlock:1},
+  2:{goals:[['人气达到 30',s.pop>=30,s.pop+'/30'],['和任意一人好感达到 35',maxAff>=35,maxAff+'/35'],['参加返校节比赛',!!f.game,'']],rew:'解锁 🍦小镇街区，魅力 +5',fx:{cha:5},unlock:2},
+  3:{goals:[['任意属性达到 55',Math.max(s.pop,s.gpa,s.cha,s.fit)>=55,Math.max(s.pop,s.gpa,s.cha,s.fit)+'/55'],['期中考试及格',!!f.midpass,''],['存够 $80（舞会礼服钱）',s.money>=80,'$'+s.money+'/80']],rew:'人气 +6，体能 +4',fx:{pop:6,fit:4}},
+  4:{goals:[['找到舞会舞伴',!!G.promDate,''],['两个人好感达到 60',n60>=2,n60+'/2'],['人气达到 50',s.pop>=50,s.pop+'/50']],rew:'舞会人气 +10',fx:{pop:10}}};
+ return Object.assign({w},W[w]);
+}
+function goalHtml(g){return g.goals.map(([t,ok,p])=>`<div class="goal${ok?' done':''}"><span class="ck">${ok?'✓':''}</span>${t}<small>${ok?'完成':p}</small></div>`).join('')+`<div class="rew">🎁 全部完成奖励：${g.rew}</div>`}
+function weekReview(w,next){
+ const g=weekGoals(w*5);const ok=g.goals.every(x=>x[1]);
+ if(ok&&!G.weekDone[w]){G.weekDone[w]=1;if(g.unlock)G.unlock=Math.max(G.unlock,g.unlock);apply(g.fx);confetti()}
+ else if(g.unlock&&!ok){G.unlock=Math.max(G.unlock,g.unlock)} // 不卡进度：地点照样解锁，但没奖励
+ save();
+ modal(`<div class="em">${ok?'🎉':'📋'}</div><h2>第 ${w} 周总结</h2><div class="sub">${ok?'全部达成！奖励已发放':'没全部完成也没关系，新地点照样开放'}</div>${goalHtml(g)}<button class="big ${ok?'gold':''}" id="mok">开始第 ${w+1} 周</button>`,next);
+}
+function confetti(){const cs=['#ff5a7a','#ffcf3f','#3d7bff','#2fbf71','#b16bff'];for(let i=0;i<40;i++){const d=document.createElement('div');d.className='confetti';d.style.left=Math.random()*100+'%';d.style.background=cs[i%5];d.style.animationDuration=(1.6+Math.random()*1.6)+'s';d.style.animationDelay=Math.random()*.5+'s';$('#app').appendChild(d);setTimeout(()=>d.remove(),4000)}}
+/* ========== 固定剧情 ========== */
+function triggerScheduled(){
+ const key=G.day+'_'+G.slot;if(G.done[key])return false;
+ const f=SCHED[key];if(!f)return false;G.done[key]=1;G.lastSched=key;
+ const ev=f();if(!ev)return false;scene(ev,advanceAfterSched);return true;
+}
+const FREE={'1_0':1,'8_0':1,'16_0':1,'17_0':1};
+function advanceAfterSched(){if(G.day==1&&G.slot==0&&!META.tut){META.tut=1;save();tutorial(()=>renderMap());return}if(FREE[G.lastSched])renderMap();else advance()}
+const SCHED={
+ '1_0':()=>({bg:'hall',place:'🏫 枫岭高中',lines:['|九月。你拖着行李箱，第一次走进枫岭高中的走廊。','|从中国来的交换生“林乐”，同学们很快会叫你 Leo。','ethan|嘿！你就是交换生吧？我是伊森，学生会派我来带你。','ethan|三条生存法则：食堂周二的肉饼别碰；拉拉队的桌子别乱坐；格莱姆斯老师的课千万别迟到。','ethan|还有——20 天后就是春季舞会。全校都在为这个疯狂。'],
+  ch:[{t:'“谢啦！你是我在美国的第一个朋友！”',fx:{aff:{ethan:12}},r:'ethan|朋友！我……我会把这句话记在日记里的。'},{t:'“那个肉饼……有这么可怕？”',fx:{aff:{ethan:8},cha:1},r:'ethan|上学期有人吃完，在厕所待了一整节课。我没开玩笑。'},{t:'“我是来交朋友的，越多越好！”',fx:{pop:3,aff:{ethan:6}},r:'ethan|有野心！那你可得多在校园里转转。'}]}),
+ '3_1':()=>({bg:'field',place:'🏈 橄榄球场',who:'ty',lines:['|球场边挤满了人。橄榄球队今天公开选拔！','ty|新同学！来试试？五次传球，进三个就算过关！'],
+  ch:[{t:'“我来！”（传球小游戏）',mini:'throw',after:s=>{G.flags.tryout=s;if(s>=3){G.flags.team=1;return{fx:{fit:5,pop:8,aff:{ty:10}},r:`ty|5 投 ${s} 中！欢迎加入枫岭美洲狮队！`}}return{fx:{fit:2,pop:2,aff:{ty:4}},r:`ty|${s} 个，差一点！多去健身房练练，下次一定行。`}}},
+      {t:'“我就是来看热闹的”',fx:{pop:1},r:'ty|好吧，那记得来给我们加油！'}]}),
+ '5_0':()=>({bg:'class',place:'📚 化学课',who:'grimes',lines:['grimes|收起手机。今天突击小测。','grimes|六道题，每题四秒。开始。'],
+  ch:[{t:'深呼吸，开始答题',mini:'quiz',after:s=>{const fx=s>=5?{gpa:8,aff:{grimes:6}}:s>=3?{gpa:4}:{gpa:-2,aff:{grimes:-3}};return{fx,r:s>=5?'grimes|……不错。':s>=3?'grimes|及格。下次努力。':'grimes|放学后来找我补课。'}}}]}),
+ '5_2':()=>({bg:'party',place:'🎉 克洛伊家',who:'chloe',lines:['|周五晚上，克洛伊家的后院挤满了人，音乐震得地面都在抖。','chloe|交换生来啦！别傻站着，玩得开心点～','|一个不认识的高年级男生递给你一个红色杯子：“来，尝尝这个，好东西。”'],
+  ch:[{t:'“不用了，谢谢，我喝汽水就好。”',fx:{cha:3,pop:2},ach:'sayno',r:'|你拿起一罐可乐。后来你听说，那天有几个喝了“好东西”的人被家长接走了。',set:'party1'},
+      {t:'接过来，趁他不注意倒进花盆',fx:{cha:1,pop:1},ach:'sayno',r:'|花盆：我做错了什么。',set:'party1'},
+      {t:'去泳池边找人跳舞',req:{cha:25},fx:{pop:7,cha:2},set:'party1',r:'|你的“中国广场舞”意外地炸翻全场。'}]}),
+ '8_0':()=>({bg:'hall',place:'🚪 走廊',who:'chloe',lines:['|早上一进学校，所有人都在看你窃笑。','|年级群里有一条匿名帖：“交换生在食堂偷吃别人的午餐”，配图是你吃饺子的背影。','chloe|哎呀，不是我发的哦～不过大家好像都信了呢。'],
+  ch:[{t:'当众冷静澄清：“那是我自己包的饺子。”',req:{cha:30},fx:{pop:6,cha:2,aff:{chloe:3}},r:'|你还掏出了饭盒里剩的两个分给大家。谣言当场破了。'},
+      {t:'请伊森查出发帖的 IP',fx:{gpa:2,aff:{ethan:5,chloe:-4},pop:3},r:'ethan|查到了，是珍珠帮的小号。我已经发给学生会了。'},
+      {t:'默默忍下来',fx:{pop:-6},r:'|那一整天，你在食堂一个人吃饭。'}]}),
+ '10_2':()=>G.flags.team?({bg:'field',place:'🏟️ 返校节比赛',who:'ty',lines:['|返校节比赛日！看台上座无虚席，最后两分钟，美洲狮队落后 4 分。','ty|Leo！教练让你上！就看你的了！'],
+  ch:[{t:'冲上场！（传球小游戏）',mini:'throw',after:s=>{G.flags.game=1;if(s>=3){G.flags.win=1;return{fx:{pop:12,fit:3,aff:{ty:8,maddie:5}},r:'|达阵！！全场沸腾，你被队友们抛向空中！'}}return{fx:{pop:3,aff:{ty:3}},r:'|差了一点点……但看台上有人在喊你的名字。'}}}]})
+  :({bg:'field',place:'🏟️ 返校节比赛',who:'maddie',lines:['|返校节比赛日！你挤在看台上，拉拉队正在场边热场。','maddie|嘿！我们缺一个人领喊口号——你上来，跟着节拍拍手！'],
+  ch:[{t:'跳下看台！（节奏小游戏）',mini:'rhythm',after:s=>{G.flags.game=1;return s>=70?{fx:{pop:9,cha:3,aff:{maddie:10}},r:'maddie|天哪你节奏感超好！全场都跟着你喊！'}:{fx:{pop:3,aff:{maddie:4}},r:'maddie|哈哈，虽然有点乱，但气氛到了！'}}},
+      {t:'在看台上喊加油',fx:{pop:2},go:()=>{G.flags.game=1},r:'|美洲狮队赢了！你喊哑了嗓子。'}]}),
+ '12_1':()=>({bg:'parking',place:'🚗 停车场',lines:['|停车场里，高三的布拉德把伊森堵在车边，抢过他的机器人举得高高的。','brad|书呆子，想要？跳起来拿啊！','|他看见了你：“哟，饺子仔也来了？”'],
+  ch:[{t:'挡在伊森前面：“还给他。”',req:{fit:40},fx:{pop:8,aff:{ethan:12}},ach:'brave',set:'brave',r:'|你一步不退。布拉德看了看你的胳膊，悻悻地把机器人扔了回来。'},
+      {t:'举起手机录像：“校长会很想看这个。”',fx:{pop:5,cha:2,aff:{ethan:10}},ach:'brave',set:'brave',r:'|布拉德脸色一变，骂骂咧咧地走了。第二天他被叫进了校长办公室。'},
+      {t:'拉着伊森赶紧跑',fx:{aff:{ethan:3},pop:-2},r:'ethan|……谢谢你没丢下我。'}]}),
+ '13_2':()=>({bg:'room',place:'🏠 房间',lines:['|深夜，手机震了一下。是一个陌生号码。','|“明天期中考试的答案，$50。要的话回 1。”'],
+  ch:[{t:'回 1，买答案（$50）',req:{money:50},fx:{money:-50},set:'cheat',r:'|你收到了一张模糊的截图。心跳得很快。'},
+      {t:'不回，关机睡觉',fx:{cha:2},ach:'honest',r:'|你把手机扣在桌上。靠自己，才睡得着。'},
+      {t:'截图发给格莱姆斯老师',fx:{aff:{grimes:10},cha:2},ach:'honest',set:'report',r:'grimes|（凌晨回复）收到。考试会换卷子。谢谢你，林同学。'}]}),
+ '14_0':()=>({bg:'class',place:'📝 期中考试',who:'grimes',lines:G.flags.cheat?['grimes|期中考试开始。我昨晚……临时换了卷子。','|你手心里的答案，一个都对不上。']:['grimes|期中考试。八道题，四个选项，每题五秒。','grimes|祝你们好运。你们会需要的。'],
+  ch:[{t:'拿起笔（考试小游戏）',mini:'quiz2',after:s=>{let fx;const pass=s>=4;if(pass)G.flags.midpass=1;
+    if(G.flags.cheat&&Math.random()<.6){G.flags.caught=1;return{fx:{gpa:-10,pop:-8,aff:{grimes:-20}},r:'grimes|林同学，你桌上那张纸是什么？……跟我去办公室。'}}
+    fx=s>=7?{gpa:12,aff:{grimes:6}}:pass?{gpa:6}:{gpa:-4};return{fx,r:s>=7?'grimes|全年级最高分之一。我很意外。……好的那种意外。':pass?'|考完了！你觉得自己发挥得还不错。':'|铃声响了，你还有三道题没写。'}}}]}),
+ '15_2':()=>G.flags.band?({bg:'town',place:'🎸 乐队之夜',who:'rox',lines:['|小镇的乐队之夜，台下挤满了人。「静电花园」压轴登场。','rox|紧张？……我也是。跟着鼓点走，别怕。'].concat(G.flags.grimes_punk?['|鼓手临时没来！就在这时，一个穿花衬衫的身影走上台——是格莱姆斯老师！','grimes|……1988 年以后，我就没碰过鼓了。开始吧。']:[]),
+  ch:[{t:'握紧麦克风！（节奏小游戏）',mini:'rhythm',after:s=>{if(s>=70){G.flags.show=1;return{fx:{pop:10,cha:6,aff:{rox:12,grimes:G.flags.grimes_punk?8:0}},r:'|最后一个音落下，全场尖叫着喊安可！Rox 冲过来抱住了你。'}}return{fx:{pop:3,cha:2,aff:{rox:4}},r:'rox|有几句跑调了……但下次，我们会更好。'}}}]})
+  :({bg:'town',place:'🎸 乐队之夜',who:'rox',lines:['|小镇的乐队之夜。你在台下看着 Rox 弹吉他，灯光把她的紫色头发照得发亮。'],
+  ch:[{t:'挤到最前排跟着蹦',fx:{pop:3,cha:2,aff:{rox:5}},r:'rox|（下台后）看到你在前排了。还不错。'},{t:'早点回家复习',fx:{gpa:3},r:'|远处传来隐约的鼓声。'}]}),
+ '16_0':()=>({bg:'room',place:'📱 视频通话',lines:['|早上六点，妈妈打来视频电话。中国那边是晚上。','mom|乐乐，期中考得怎么样？别光顾着玩，我们送你出去是学习的。','mom|……不过，枫岭的秋天是不是很美？我好像在哪里见过照片。'],
+  ch:[{t:'“妈，我交了很多朋友，我很好。”',fx:{cha:3},r:'mom|……那就好。妈妈只想你开心。'},{t:'“我会更努力学习的。”',fx:{gpa:3},r:'mom|嗯。也别太累。'},{t:'“你们根本不懂我在这边的生活！”',fx:{cha:-2,pop:1},r:'|妈妈沉默了很久，说了句“早点睡”，挂了电话。你有点后悔。'}]}),
+ '17_0':()=>({bg:'hall',place:'💌 舞会邀请周',lines:['|走廊里贴满了舞会海报：“春季舞会 · 星空之夜 · 本周五”。','|有人捧着气球邀请舞伴，有人当众被拒。空气里都是粉红色的紧张。','|💡 提示：在地图上找到想邀请的人，选择「💌 邀请当舞伴」。好感 70 以上才会答应哦。'],
+  ch:[{t:'好，去找我的舞伴！',fx:{}}]}),
+ '18_2':()=>({bg:'party',place:'🔥 泰勒家后院',who:'ty',lines:['|泰勒家后院的篝火派对，大家围在一起烤棉花糖。','ty|下周就是舞会了！每人说一个这学期最难忘的瞬间！'],
+  ch:[{t:'“第一天被伊森科普肉饼。”',fx:{pop:3,aff:{ethan:5,ty:3}},r:'|大家笑成一团，伊森的脸红到了耳根。'},{t:'“遇见你们每一个人。”',req:{cha:45},fx:{pop:6,aff:{ty:4,maddie:4,rox:4,chloe:4,ethan:4}},r:'|篝火噼啪作响。有人带头鼓起了掌。'},{t:'烤糊了一个棉花糖，假装是故意的',fx:{pop:2,cha:1},r:'ty|这是……中式烤法？'}]}),
+ '20_2':()=>promScene()
+};
+function promScene(){
+ if(G.flags.caught&&G.st.gpa<40)return {bg:'room',place:'🏠 房间',lines:['|舞会的音乐从远处传来。你因为作弊被留校察看，不能参加。'],ch:[{t:'看着窗外……',fx:{},go:()=>{G.ending='expelled';return false}}]};
+ const d=G.promDate;const lines=['|星空之夜。体育馆被布置成了银河，彩灯在旋转。'];
+ const wg=weekGoals(20);if(wg.goals.every(x=>x[1])&&!G.weekDone[4]){G.weekDone[4]=1;G.st.pop=Math.min(100,G.st.pop+10);lines.push('|🎯 第 4 周目标全部完成！人气 +10');}
+ if(d)lines.push(`${d}|你来啦！……你今天真好看。`);else lines.push('|你一个人走进舞池。没关系，伊森说过：“舞会是属于所有人的。”');
+ const ch=[{t:d?'牵起舞伴的手，走进舞池':'走进舞池，尽情跳舞',fx:{pop:3,cha:2},go:()=>{G.ending=decideEnding(false);return false}}];
+ if(G.notes>=3)ch.push({t:'🔑 悄悄溜去看台底下……',fx:{},go:()=>{G.ending='secret';return false}});
+ return {bg:'prom',place:'✨ 春季舞会',who:d||null,lines,ch};
+}
+function decideEnding(){
+ const s=G.st,f=G.flags,d=G.promDate;
+ if(f.caught&&s.gpa<40)return 'expelled';
+ if(d&&f['rom_'+d]&&G.aff[d]>=80)return 'love_'+d;
+ if(s.pop>=70&&s.cha>=55)return 'king';
+ if(f.band&&f.show&&G.aff.rox>=55)return 'rockstar';
+ if(f.team&&s.fit>=65&&f.win)return 'mvp';
+ if(s.gpa>=80||(s.gpa>=70&&f.rec))return 'scholar';
+ const fr=Object.values(G.aff).filter(v=>v>=35).length;
+ if(s.pop<25&&fr<=1)return 'loner';
+ return 'ordinary';
+}
+/* ========== 结局 ========== */
+function showEnding(){
+ const id=G.ending||decideEnding();const E=ENDINGS[id];const isNew=!META.end[id];META.end[id]=1;META.runs++;
+ localStorage.removeItem('hs_save_v1');const st=G.st;save();
+ const got=Object.keys(META.end).length;
+ confetti();
+ modal(`<div class="ending"><div class="art" style="background-image:url(assets/bg_${E.bg}.webp)">${E.who?`<img src="${por(E.who)}">`:`<div style="font-size:90px;margin-bottom:30px">${E.e}</div>`}</div>
+ <div style="text-align:center"><span class="badge">${isNew?'✨ 新结局解锁':'结局'} · ${got}/${END_ORDER.length}</span></div>
+ <h2 style="margin-top:8px">${E.e} ${E.t}</h2><p>${E.d}</p>
+ <div class="sumrow">${Object.entries(STATS).map(([k,[n,e]])=>`<span>${e}${n} ${st[k]}</span>`).join('')}<span>💵 $${st.money}</span></div>
+ <button class="big gold" id="mok">再来一个学期 🔁</button><button class="big alt" id="mgal" style="margin-top:10px">查看结局图鉴</button></div>`,()=>{G=null;titleScreen()});
+ $('#mgal').onclick=()=>{$('#modal').classList.remove('on');G=null;titleScreen();album('end')};
+}
+/* ========== 面板 ========== */
+document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>({goals:showGoals,people,album:()=>album('end'),menu}[b.dataset.nav])());
+function showGoals(){const g=weekGoals();modal(`<div class="em">🎯</div><h2>第 ${g.w} 周目标</h2><div class="sub">周五晚上结算 · 舞会在第 ${DAYS} 天晚上</div>${goalHtml(g)}<div class="news"><div class="t">📢 今日校园</div>${G.news}</div><button class="big blue" id="mok">知道了</button>`)}
+function people(){
+ const h=Object.keys(NPC).map(k=>{const N=NPC[k],v=G.aff[k];if(!G.met[k])return `<div class="ppl"><div class="av q">?</div><div style="flex:1"><b>？？？</b><small>还没认识 · 在校园里逛逛吧</small></div></div>`;
+  const nx=STORY[k][G.story[k]];
+  return `<div class="ppl"><div class="av" style="background-image:url(${por(k)});background-color:${N.c}"></div><div style="flex:1"><b>${N.n}</b><span class="stg">${stage(v,k)}</span><small>${N.bio}</small><div class="hb"><i style="width:${v}%"></i></div><small>${nx?(v>=nx.a?'❗ 新剧情：去 '+nx.loc.map(x=>LOC[x].n).join('/')+' 找TA':'下段剧情：好感 '+nx.a):'✓ 剧情全部完成'}${G.promDate==k?' · 💌 舞伴':''}</small></div></div>`}).join('');
+ modal(`<h2>💗 人物关系</h2><div class="sub">好感达标后，去对应地点就会触发新剧情</div>${h}<button class="big blue" id="mok">关闭</button>`);
+}
+function album(tab){
+ const t=tab||'end';
+ const ends=END_ORDER.map(id=>{const E=ENDINGS[id],ok=META.end[id];return `<div class="cell${ok?'':' no'}"><span class="i">${ok?E.e:'❓'}</span>${ok?E.t:'？？？'}</div>`}).join('');
+ const achs=Object.entries(ACH).map(([id,a])=>{const ok=META.ach[id];return `<div class="cell${ok?'':' no'}"><span class="i">${a[0]}</span>${a[1]}<br><small style="font-weight:600;color:#9aa0c0">${a[2]}</small></div>`}).join('');
+ modal(`<h2>🏆 图鉴</h2><div class="tabs"><button class="${t=='end'?'on':''}" data-t="end">结局 ${Object.keys(META.end).length}/${END_ORDER.length}</button><button class="${t=='ach'?'on':''}" data-t="ach">成就 ${Object.keys(META.ach).length}/${Object.keys(ACH).length}</button></div><div class="grid">${t=='end'?ends:achs}</div>${t=='end'?'<div class="sub" style="margin-top:10px">不同的选择、属性和舞伴，通往不同的结局</div>':''}<button class="big blue" id="mok">关闭</button>`);
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>album(b.dataset.t));
+}
+function menu(){modal(`<h2>⚙️ 菜单</h2><div class="sub">游戏每一步都会自动保存</div><button class="big alt" id="mhow" style="margin-top:16px">怎么玩？</button><button class="big alt" id="mtitle" style="margin-top:10px">回到标题</button><button class="big" id="mok" style="margin-top:10px">继续游戏</button>`);
+ $('#mhow').onclick=()=>{$('#modal').classList.remove('on');tutorial()};$('#mtitle').onclick=()=>{$('#modal').classList.remove('on');titleScreen()}}
+function tutorial(next){modal(`<div class="em">👆</div><h2>10 秒上手</h2>
+ <div class="goal"><span class="ck">1</span>点地图上的地点</div>
+ <div class="goal"><span class="ck">2</span>选一件事做，或找人聊天</div>
+ <div class="goal"><span class="ck">3</span>每天 3 次行动：上午 / 下午 / 晚上</div>
+ <p style="text-align:center">✨ 是今日热点，收获翻倍<br>头像上的 <b style="color:#ff5a7a">!</b> 是新剧情<br>第 20 天晚上的舞会，决定你的结局</p>
+ <button class="big" id="mok">开始吧！</button>`,next)}
+/* ========== 小游戏 ========== */
+function runMini(type,cb){
+ const bg={throw:'field',quiz:'class',quiz2:'class',rhythm:G.day>=15?'town':'field'}[type];
+ const el=$('#mini');el.style.backgroundImage=`url(assets/bg_${bg}.webp)`;show('mini');
+ ({throw:miniThrow,quiz:()=>miniQuiz(QUIZ_EASY,6,4000,cb),quiz2:()=>miniQuiz(QUIZ_HARD,8,5000,cb),rhythm:miniRhythm}[type])(cb);
+}
+function miniIntro(title,hint,go){const m=$('#minin');m.innerHTML=`<h2 style="margin-top:30%">${title}</h2><div class="hint">${hint}</div><div class="score" id="cd" style="font-size:64px;margin-top:30px">3</div>`;let n=3;const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);go()}else $('#cd').textContent=n},650)}
+function miniDone(txt,score,cb){const m=$('#minin');const j=document.createElement('div');j.className='judge';j.style.top='35%';j.innerHTML=txt;m.appendChild(j);setTimeout(()=>cb(score),1400)}
+function miniThrow(cb){
+ miniIntro('🏈 传球！','指针进入绿区时点「传球」',()=>{
+  const m=$('#minin');m.innerHTML=`<h2>🏈 传球挑战</h2><div class="hint">指针到绿区就点！金色区=完美</div><div class="score" id="sc">命中 0 / 5</div><div class="recv" id="rv">🙌</div><div class="ball" id="ball">🏈</div><div class="meter"><div class="zone" id="zn"></div><div class="zone p" id="zp"></div><div class="cur" id="cur"></div></div><button class="throwbtn" id="tb">传球！</button>`;
+  let n=0,hit=0,pos=0,dir=1,sp=1.1,zs,zw,lock=false,run=true,idle=0;
+  function setZone(){zw=Math.max(12,24-n*2.5);zs=10+Math.random()*(80-zw);$('#zn').style.left=zs+'%';$('#zn').style.width=zw+'%';$('#zp').style.left=(zs+zw/2-2.5)+'%';$('#zp').style.width='5%'}
+  setZone();
+  let last=performance.now();
+  function loop(t){if(!run)return;const dt=Math.min(40,t-last);last=t;if(!lock){pos+=dir*sp*dt/10;if(pos>100){pos=100;dir=-1}if(pos<0){pos=0;dir=1}$('#cur').style.left=pos+'%';idle+=dt;if(idle>3500)fire()}requestAnimationFrame(loop)}
+  requestAnimationFrame(loop);
+  function fire(){if(lock||!run)return;lock=true;idle=0;const ok=pos>=zs&&pos<=zs+zw;const perfect=Math.abs(pos-(zs+zw/2))<2.5;n++;if(ok)hit++;
+   const b=$('#ball');b.style.transform=ok?'translateY(-260px) rotate(-360deg) scale(.6)':`translate(${pos<zs?-140:140}px,-200px) rotate(200deg) scale(.6)`;
+   $('#rv').textContent=ok?'🙌✨':'😵';$('#sc').textContent=`命中 ${hit} / 5`;
+   const j=document.createElement('div');j.className='judge';j.textContent=ok?(perfect?'完美！':'接住了！'):'偏了…';$('#minin').appendChild(j);
+   setTimeout(()=>{j.remove();b.style.transition='none';b.style.transform='';void b.offsetWidth;b.style.transition='';$('#rv').textContent='🙌';
+    if(n>=5){run=false;if(hit==5)ach('throw5');miniDone(hit>=3?`🎉 ${hit}/5 过关！`:`${hit}/5`,hit,cb)}else{sp+=.35;setZone();lock=false}},750)}
+  $('#tb').onpointerdown=e=>{e.preventDefault();fire()};
+ });
+}
+function miniQuiz(bank,num,ms,cb){
+ miniIntro('📝 快问快答',`${num} 题 · 每题 ${ms/1000} 秒 · 凭直觉！`,()=>{
+  const qs=[...bank].sort(()=>Math.random()-.5).slice(0,num);let i=0,sc=0,timer,start;
+  const m=$('#minin');
+  function q(){if(i>=num){if(sc==num)ach('quiz');miniDone(`${sc}/${num} 答对`,sc,cb);return}
+   const [t,ops,a]=qs[i];const order=ops.map((o,k)=>k).sort(()=>Math.random()-.5);
+   m.innerHTML=`<h2>📝 第 ${i+1}/${num} 题</h2><div class="score">答对 ${sc}</div><div class="tbar"><i id="tm"></i></div><div class="qcard"><div class="q">${t}</div><div class="ops">${order.map(k=>`<button data-k="${k}">${ops[k]}</button>`).join('')}</div></div>`;
+   start=performance.now();let done=false;
+   const tick=()=>{if(done)return;const p=1-(performance.now()-start)/ms;const tm=$('#tm');if(tm)tm.style.width=Math.max(0,p*100)+'%';if(p<=0){ans(-1);return}timer=requestAnimationFrame(tick)};timer=requestAnimationFrame(tick);
+   function ans(k){if(done)return;done=true;cancelAnimationFrame(timer);m.querySelectorAll('[data-k]').forEach(b=>{if(+b.dataset.k==a)b.classList.add('ok');else if(+b.dataset.k==k)b.classList.add('bad')});if(k==a)sc++;i++;setTimeout(q,550)}
+   m.querySelectorAll('[data-k]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();ans(+b.dataset.k)});
+  }
+  q();
+ });
+}
+function miniRhythm(cb){
+ miniIntro('🥁 节奏时间','音符落到白线时，点下方对应的按钮',()=>{
+  const m=$('#minin');const cols=['#ff5a7a','#ffcf3f','#3d7bff'],ic=['👏','⭐','🎵'];
+  m.innerHTML=`<h2>🥁 跟上节拍！</h2><div class="score" id="sc">0%</div><div class="tbar"><i id="tm"></i></div><div class="lanes" id="ln">${[0,1,2].map(i=>`<div class="lane" data-l="${i}"></div>`).join('')}<div class="hitline"></div></div><div class="pads">${[0,1,2].map(i=>`<button class="pad" data-p="${i}" style="background:${cols[i]}">${ic[i]}</button>`).join('')}</div>`;
+  const DUR=15000,FALL=1500,notes=[];let tt=900;while(tt<DUR-600){notes.push({t:tt,l:Math.floor(Math.random()*3),hit:0,el:null});tt+=420+Math.random()*380}
+  const lanes=[...m.querySelectorAll('.lane')];const H=lanes[0].clientHeight;const hitY=H-84-3;
+  let st=performance.now(),good=0,run=true;
+  function judge(t){const j=document.createElement('div');j.className='judge';j.textContent=t;m.appendChild(j);setTimeout(()=>j.remove(),400)}
+  function loop(){if(!run)return;const now=performance.now()-st;$('#tm').style.width=Math.max(0,100-now/DUR*100)+'%';
+   for(const n of notes){const y=(now-(n.t-FALL))/FALL*hitY;
+    if(!n.el&&y>-60&&!n.hit){n.el=document.createElement('div');n.el.className='note';n.el.style.background=cols[n.l];n.el.textContent=ic[n.l];lanes[n.l].appendChild(n.el)}
+    if(n.el){n.el.style.top=(y-25)+'px';if(y>H+30||n.hit){n.el.remove();n.el=null;if(!n.hit)n.hit=-1}}}
+   $('#sc').textContent=Math.round(good/notes.length*100)+'%';
+   if(now>DUR){run=false;const p=Math.round(good/notes.length*100);if(p>=90)ach('rhythm');miniDone(p>=70?`🎉 ${p}% 精彩！`:`${p}%`,p,cb);return}
+   requestAnimationFrame(loop)}
+  requestAnimationFrame(loop);
+  m.querySelectorAll('.pad').forEach(b=>b.onpointerdown=e=>{e.preventDefault();const l=+b.dataset.p;const now=performance.now()-st;b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),100);
+   let best=null,bd=1e9;for(const n of notes){if(n.l!=l||n.hit)continue;const d=Math.abs(now-n.t);if(d<bd){bd=d;best=n}}
+   if(best&&bd<220){best.hit=1;good++;judge(bd<90?'完美!':'不错!')}});
+ });
+}
+/* ========== 标题 ========== */
+function titleScreen(){
+ show('title');const sv=load('hs_save_v1');const b=$('#tbtns');
+ b.innerHTML=(sv?`<button class="big" id="bcont">继续 · 第 ${sv.day} 天</button><button class="big alt" id="bnew">重新开始</button>`:`<button class="big" id="bnew">开始新学期</button>`)+`<button class="big alt" id="balb" style="padding:12px;font-size:16px">🏆 结局图鉴 ${Object.keys(META.end).length}/${END_ORDER.length}</button>`;
+ if(sv)$('#bcont').onclick=()=>{G=sv;startGame()};
+ $('#bnew').onclick=()=>{if(sv&&!confirm('确定放弃当前进度，重新开始吗？'))return;newGame();startGame()};
+ $('#balb').onclick=()=>album('end');
+}
+function startGame(){show('game');hud();if(G.ending){showEnding();return}if(!triggerScheduled())renderMap()}
+// 舞会场景结束后进入结局
+const _adv=advanceAfterSched;
+advanceAfterSched=function(){if(G.day==DAYS&&G.slot==2){if(!G.ending)G.ending=decideEnding();save();setTimeout(showEnding,900);return}_adv()};
+$('#app').addEventListener('scroll',e=>{e.target.scrollTop=0;e.target.scrollLeft=0});
+window.addEventListener('contextmenu',e=>e.preventDefault());
+titleScreen();
