@@ -94,7 +94,13 @@ const TRACKS={
   comp:{mode:'chord',steps:[0,6,10],v:'stab',vol:.09,short:1},pad:.05,bass:E8.map(s=>[s,0,2]),bv:'sbass',bvol:.22},
  ending:{bpm:92,root:60,mode:'maj',chords:[0,4,5,2,3,0,3,4],seed:97,lo:7,hi:14,start:9,rhy:R_BELL.concat(R_POP.slice(0,2)),mv:'bell',mvol:.22,
   drums:{kick:[0,8],snare:[4,12],hat:[2,6,10,14],rim:[]},dv:.35,
-  comp:{mode:'arp',steps:E8,tones:[0,1,2,3,2,1,0,1],v:'epiano',vol:.09},pad:.08,bass:[[0,0,8],[8,1,6]],bv:'bass',bvol:.26}
+  comp:{mode:'arp',steps:E8,tones:[0,1,2,3,2,1,0,1],v:'epiano',vol:.09},pad:.08,bass:[[0,0,8],[8,1,6]],bv:'bass',bvol:.26},
+ outing:{bpm:98,root:67,mode:'maj',chords:[0,3,4,0,5,3,4,4],swing:.1,seed:131,lo:4,hi:12,start:7,rhy:R_POP,mv:'pluck',mvol:.2,
+  drums:{kick:[0,8],snare:[],hat:[4,12],rim:[4,12]},dv:.35,
+  comp:{mode:'arp',steps:E8,tones:[0,2,1,2,0,2,1,2],v:'pluck',vol:.1},pad:.05,bass:[[0,0,4],[8,2,4]],bv:'bass',bvol:.24},
+ job:{bpm:148,root:64,mode:'maj',chords:[0,3,4,3],seed:151,lo:7,hi:14,start:9,rhy:R_DRIVE,mv:'square',mvol:.16,
+  drums:{kick:Q4,snare:[4,12],hat:E8,open:[14]},dv:.5,fill:1,
+  comp:{mode:'chord',steps:[2,6,10,14],v:'pluck',vol:.1,short:1},pad:0,bass:E8.map(s=>[s,s%4==2?2:0,2]),bv:'sbass',bvol:.28}
 };
 function d2m(T,d){const sc=T.mode=='min'?MIN:MAJ;return T.root+sc[((d%7)+7)%7]+12*Math.floor(d/7)}
 function genMel(T){
@@ -171,7 +177,10 @@ const SFX={
  nope:t=>{osc('square',220,t,.05,.1,{lp:900,r:.03},sfxBus);osc('square',180,t+.07,.08,.1,{lp:900,r:.05},sfxBus)},
  win:t=>{[523.25,659.25,783.99,1046.5,783.99,1046.5,1318.5].forEach((f,i)=>V.bell(f,t+i*.11,.25,.2,sfxBus))},
  hit:t=>{osc('sine',880,t,.04,.2,{r:.05},sfxBus);osc('triangle',1320,t,.04,.1,{r:.05},sfxBus)},
- whoosh:t=>noise(t,.18,.15,'bandpass',1800,.8,sfxBus)
+ whoosh:t=>noise(t,.18,.15,'bandpass',1800,.8,sfxBus),
+ alarm:t=>{for(let i=0;i<4;i++){osc('square',i%2?660:880,t+i*.16,.14,.12,{lp:2500,r:.04},sfxBus)}},
+ sparkle:t=>{[1568,2093,2637,3136,2637,3520].forEach((f,i)=>V.bell(f,t+i*.06,.25,.12,sfxBus));noise(t,.5,.05,'highpass',7000,.5,sfxBus)},
+ buy:t=>{osc('square',1318.5,t,.05,.09,{lp:3000,r:.03},sfxBus);osc('square',1760,t+.07,.05,.09,{lp:3000,r:.03},sfxBus);V.bell(2637,t+.15,.3,.14,sfxBus)}
 };
 function sfx(n){if(!set.sfx)return;if(!ctx||ctx.state!=='running')return;const f=SFX[n];if(!f)return;stats.sfx++;try{f(T0())}catch(e){}}
 function vib(p){if(set.sfx&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}

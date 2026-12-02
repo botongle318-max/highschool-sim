@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s);
 const STATS={pop:['人气','⭐','#ffcf3f'],gpa:['成绩','📚','#5bc0ff'],cha:['魅力','✨','#ff8fd0'],fit:['体能','💪','#5be38f']};
 const SLOTS=['上午','下午','晚上'],SLOTE=['☀️','🌤️','🌙'];
 const WD=['周一','周二','周三','周四','周五'];
-const DAYS=20;
+const DAYS=30;
 const NPC={
  ty:{n:'泰勒 Ty',full:'泰勒·布鲁克斯',bio:'高二 · 橄榄球队最年轻的队长',c:'#a9dcf7',like:['field','gym','cafe','parking'],eve:['gym','field','town']},
  maddie:{n:'麦迪 Maddie',full:'麦迪·黑尔',bio:'高二 · 拉拉队长，完美主义者',c:'#f6b8c8',like:['field','cafe','hall','gym'],eve:['gym','town']},
@@ -20,25 +20,32 @@ const LOC={
  library:{n:'图书馆',e:'📖',x:85,y:22,bg:'library',t:[0,1,2]},
  hall:{n:'走廊',e:'🚪',x:15,y:40,bg:'hall',t:[0,1]},
  gym:{n:'健身房',e:'🏋️',x:79,y:32.5,bg:'gym',t:[0,1,2]},
- field:{n:'橄榄球场',e:'🏈',x:73,y:51,bg:'field',t:[1,2],lock:1},
- parking:{n:'停车场',e:'🚗',x:36,y:59,bg:'parking',t:[0,1,2],lock:1},
- town:{n:'小镇街区',e:'🍦',x:20,y:76,bg:'town',t:[1,2],lock:2},
+ field:{n:'橄榄球场',e:'🏈',x:73,y:51,bg:'field',t:[1,2],lock:'w1'},
+ parking:{n:'停车场',e:'🚗',x:36,y:59,bg:'parking',t:[0,1,2],lock:'w1'},
+ town:{n:'小镇街区',e:'🍦',x:20,y:76,bg:'town',t:[1,2],lock:'town'},
+ lake:{n:'枫叶湖',e:'🚲',x:14,y:93,bg:'lake',t:[1,2],lock:'bike'},
  home:{n:'寄宿家庭',e:'🏠',x:66,y:88,bg:'room',t:[0,1,2]}
 };
 const ACT={
- class:{t:'认真听课',d:'老师讲得飞快，你努力跟上',fx:{gpa:5}},
- cafe:{t:'找人拼桌吃午饭',d:'花 $5，认识新面孔',fx:{pop:4,cha:1,money:-5}},
- library:{t:'安静自习',d:'把作业一口气写完',fx:{gpa:6,pop:-1}},
+ class:{t:'认真听课',d:'老师讲得飞快，你努力跟上',fx:{gpa:4}},
+ cafe:{t:'找人拼桌吃午饭',d:'花 $5，认识新面孔',fx:{pop:3,cha:1,money:-5}},
+ library:{t:'安静自习',d:'把作业一口气写完',fx:{gpa:5,pop:-1}},
  hall:{t:'在走廊闲逛',d:'说不定会撞见什么事',fx:{pop:2,cha:2}},
- gym:{t:'挥汗锻炼',d:'跑步、举铁、拉伸',fx:{fit:6}},
- field:{t:'跟着球队训练',d:'累，但很多人在看',fx:{fit:4,pop:3}},
- parking:{t:'洗车打工',d:'一辆 $8，手会酸',fx:{money:28,fit:1}},
- town:{t:'去餐馆打工',d:'端盘子也能练口语',fx:{money:32,cha:1}},
+ gym:{t:'挥汗锻炼',d:'跑步、举铁、拉伸',fx:{fit:5}},
+ field:{t:'跟着球队训练',d:'累，但很多人在看',fx:{fit:4,pop:2}},
+ parking:{t:'洗车打工',d:'一辆 $8，手会酸',fx:{money:22,fit:1}},
+ town:{t:'快餐店打工',d:'小游戏：按订单做汉堡，做得越多赚得越多',fx:{},job:1},
+ lake:{t:'湖边散步',d:'吹吹风，心情变好',fx:{cha:4,fit:2}},
  home:{t:'在家好好休息',d:'和寄宿家庭聊聊天',fx:{cha:2,gpa:2}}
 };
 const ACT2={
- town:{t:'逛街买新衣服',d:'花 $30，焕然一新',fx:{cha:7,money:-30},req:{money:30}},
+ town:{t:'逛小镇商店',d:'服装 · 礼物 · 道具（不花时间）',fx:{},shop:1},
+ lake:{t:'湖边野餐',d:'花 $8，晒太阳发呆',fx:{cha:3,pop:2,money:-8},req:{money:8}},
  home:{t:'对着镜子练英语演讲',d:'口音一点点变地道',fx:{cha:4}}
+};
+const ACT3={
+ town:{t:'街头弹唱',d:'背上二手吉他赚小费',fx:{money:16,cha:3,pop:2},need:()=>G.bag.guitar,nd:'需要道具：🎸二手吉他'},
+ hall:{t:'竞选拉票',d:'发传单、握手、合影',fx:{pop:1,votes:3},need:()=>G.flags.run&&G.day<27,hide:1}
 };
 const NEWS=[
  ['cafe','🍕 食堂今天是披萨日！在食堂的收获翻倍'],
@@ -49,7 +56,8 @@ const NEWS=[
  ['field','🏈 球队公开训练，今天去球场收获翻倍'],
  ['parking','🚗 校长的车被鸟“轰炸”了，洗车收入翻倍'],
  ['town','🍦 冰淇淋店买一送一，小镇今天收获翻倍'],
- ['home','🥞 寄宿家庭妈妈做了松饼早餐，在家休息效果翻倍']
+ ['home','🥞 寄宿家庭妈妈做了松饼早餐，在家休息效果翻倍'],
+ ['lake','🍁 枫叶湖的枫叶全红了，今天去湖边收获翻倍']
 ];
 /* ---------- 剧情 ---------- */
 const S=(who,txt)=>who+'|'+txt;
@@ -148,8 +156,15 @@ const STORY={
    ch:[{t:'“我不会的，老师。”',fx:{gpa:8,aff:{grimes:10}},set:'rec',r:'|信封上，是他工工整整的签名。'}]}
  ]
 };
-for(const k in STORY)STORY[k].forEach(s=>{if(s.ch.some(c=>c.set&&c.set.startsWith('rom_')))s.m='romance'});
 STORY.ethan[1].m=STORY.maddie[2].m=STORY.chloe[1].m='tense';
+// v3：吉他解锁乐队
+(function(){const c=STORY.rox[1].ch;const i=c.findIndex(x=>x.set=='band');if(i>=0){c[i].req=Object.assign({},c[i].req||{},{item:'guitar'});c[i].t='“背上我的二手吉他就来！”';
+ c.splice(i+1,0,{t:'“我……还没有吉他”',fx:{aff:{rox:3}},set:'needGuitar',r:'rox|小镇商店有一把二手的，$90。买了就直接来车库找我。'})}})();
+// v3：合并新主线（标记原有段落，用于旧存档映射）
+const STORY_ORIG={};
+for(const k in STORY){STORY[k].forEach(x=>x.orig=1);STORY_ORIG[k]=STORY[k].length;if(STORY_ADD[k])STORY[k]=STORY[k].concat(STORY_ADD[k]).map((x,i)=>[x,i]).sort((a,b)=>a[0].a-b[0].a||a[1]-b[1]).map(x=>x[0])}
+for(const k in STORY)STORY[k].forEach(s=>{if(s.ch.some(c=>c.set&&c.set.startsWith('rom_'))){s.m='romance';s.ch.forEach(c=>{if(c.set&&c.set.startsWith('rom_'))c.cg=c.set.slice(4)})}});
+STORY.ethan.forEach(x=>{if(x.lines[0].includes('饺子一号”的电路板'))x.m='tense'});
 const TALK={
  ty:[['ty|今天食堂有玉米热狗！一起去抢？',[['冲！',{aff:{ty:6},money:-3}],['问他训练累不累',{aff:{ty:5}}]]],
      ['ty|教练说我传球太保守。你觉得呢？',[['“大胆一点！”',{aff:{ty:6}}],['“稳一点也挺好”',{aff:{ty:4}}]]],
@@ -193,38 +208,40 @@ const NOTES=[
 const QUIZ_EASY=[['7 × 8 = ?',['56','54'],0],['美国高中最后一年叫？',['Senior','Junior'],0],['水的化学式是？',['H₂O','CO₂'],0],['美国国庆日是几月几号？',['7月4日','10月1日'],0],['15 + 27 = ?',['42','41'],0],['“Homecoming” 是指？',['返校节','回家吃饭'],0],['100 ÷ 4 = ?',['25','20'],0],['NaCl 是什么？',['食盐','白糖'],0],['美国的首都是？',['华盛顿','纽约'],0],['2 的 5 次方 = ?',['32','25'],0]];
 const QUIZ_HARD=[['氧气的元素符号？',['O','Ox','Og','Om'],0],['13 × 7 = ?',['91','81','97','87'],0],['“GPA 4.0” 意味着？',['全A','及格','全B','挂科'],0],['光速约为每秒多少公里？',['30万','3万','300万','3000'],0],['铁生锈是什么反应？',['氧化','还原','中和','蒸发'],0],['√144 = ?',['12','14','11','16'],0],['美国独立宣言哪年签署？',['1776','1867','1492','1812'],0],['pH = 7 的溶液是？',['中性','酸性','碱性','剧毒'],0],['一年有几个闰秒？',['不固定','1','4','0'],0],['36 的 25% 是？',['9','6','12','8'],0]];
 const ENDINGS={
- love_ty:{e:'🏈💕',t:'和泰勒在一起',bg:'field',who:'ty',d:'舞会结束后，泰勒把速写本送给了你。最后一页，画的是你们牵手站在球场上。他告诉爸爸：他想去读艺术学院。'},
- love_maddie:{e:'📣💕',t:'和麦迪在一起',bg:'prom',who:'maddie',d:'麦迪在舞池中央拉住了你。那一晚她没有一次在意自己完不完美。毕业时，她在你的纪念册上写：“谢谢你接住摔跤的我。”'},
- love_ethan:{e:'🤖💕',t:'和伊森在一起',bg:'prom',who:'ethan',d:'伊森紧张得踩了你三次脚，却一直在笑。“饺子一号”在全州大赛拿了冠军，奖杯上刻着你们两个人的名字。'},
- love_rox:{e:'🎸💕',t:'和 Rox 在一起',bg:'town',who:'rox',d:'那首以你名字命名的歌在小镇电台放了整整一个夏天。临走那天，Rox 开着餐车来机场送你：“地球另一边，等我巡演。”'},
- love_chloe:{e:'💎💕',t:'和克洛伊在一起',bg:'prom',who:'chloe',d:'“珍珠女王”解散了珍珠帮。全校都在八卦你们，她第一次一点也不在乎。'},
- secret:{e:'🕰️',t:'时间胶囊',bg:'field',who:null,d:'铁盒里是一张 2001 年的照片：一个中国女孩站在枫岭高中门口，笑得和你一模一样。背面写着：“给我未来的孩子——L（林）”。原来，妈妈当年也是这里的交换生。'},
- king:{e:'👑',t:'舞会之王',bg:'prom',who:null,d:'聚光灯打在你身上，王冠落在头顶。一个学期前没人记得你的名字，现在全校都在喊：“Leo！Leo！”'},
- rockstar:{e:'🎤',t:'乐队主唱',bg:'town',who:'rox',d:'「静电花园」签下了第一场正式巡演。海报上，你站在最中间，手握麦克风。'},
- mvp:{e:'🏆',t:'橄榄球 MVP',bg:'field',who:'ty',d:'你是枫岭高中历史上第一个当上首发的交换生。赛季最佳球员的奖杯，你寄回了中国。'},
+ love_ty:{cg:'ty',e:'🏈💕',t:'和泰勒在一起',bg:'field',who:'ty',d:'舞会结束后，泰勒把速写本送给了你。最后一页，画的是你们牵手站在球场上。他告诉爸爸：他想去读艺术学院。'},
+ love_maddie:{cg:'maddie',e:'📣💕',t:'和麦迪在一起',bg:'prom',who:'maddie',d:'麦迪在舞池中央拉住了你。那一晚她没有一次在意自己完不完美。毕业时，她在你的纪念册上写：“谢谢你接住摔跤的我。”'},
+ love_ethan:{cg:'ethan',e:'🤖💕',t:'和伊森在一起',bg:'prom',who:'ethan',d:'伊森紧张得踩了你三次脚，却一直在笑。“饺子一号”在全州大赛拿了冠军，奖杯上刻着你们两个人的名字。'},
+ love_rox:{cg:'rox',e:'🎸💕',t:'和 Rox 在一起',bg:'town',who:'rox',d:'那首以你名字命名的歌在小镇电台放了整整一个夏天。临走那天，Rox 开着餐车来机场送你：“地球另一边，等我巡演。”'},
+ love_chloe:{cg:'chloe',e:'💎💕',t:'和克洛伊在一起',bg:'prom',who:'chloe',d:'“珍珠女王”解散了珍珠帮。全校都在八卦你们，她第一次一点也不在乎。'},
+ secret:{cg:'capsule',e:'🕰️',t:'时间胶囊',bg:'field',who:null,d:'铁盒里是一张 2001 年的照片：一个中国女孩站在枫岭高中门口，笑得和你一模一样。背面写着：“给我未来的孩子——L（林）”。原来，妈妈当年也是这里的交换生。'},
+ king:{cg:'crown',e:'👑',t:'舞会之王',bg:'prom',who:null,d:'聚光灯打在你身上，王冠落在头顶。一个学期前没人记得你的名字，现在全校都在喊：“Leo！Leo！”'},
+ rockstar:{cg:'band',e:'🎤',t:'乐队主唱',bg:'town',who:'rox',d:'「静电花园」签下了第一场正式巡演。海报上，你站在最中间，手握麦克风。'},
+ mvp:{cg:'game',e:'🏆',t:'橄榄球 MVP',bg:'field',who:'ty',d:'你是枫岭高中历史上第一个当上首发的交换生。赛季最佳球员的奖杯，你寄回了中国。'},
  scholar:{e:'🎓',t:'常春藤学霸',bg:'library',who:'grimes',d:'四月，一封来自常春藤名校的录取信寄到了寄宿家庭。格莱姆斯老师看了一眼，说：“还行。”然后转身偷偷擦了擦眼镜。'},
  expelled:{e:'⚠️',t:'作弊被抓：留校察看',bg:'class',who:'grimes',d:'作弊的事传遍了全校。你在留校察看中度过了最后几周，舞会那晚，只能在家里看别人的照片。'},
  loner:{e:'🌧️',t:'边缘人',bg:'room',who:null,d:'这个学期像一场没人看见的雨。你在房间里听着窗外舞会的音乐——也许下一次，可以勇敢一点。'},
+ president:{e:'🗳️',t:'学生会主席',bg:'hall',who:null,cg:'election',d:'你成了枫岭高中历史上第一个当选学生会主席的交换生。化学实验课的经费保住了，食堂的神秘肉饼也终于下架。毕业典礼上，全校为你起立鼓掌。'},
  ordinary:{e:'⭐',t:'平凡而闪亮的一学期',bg:'hall',who:'ethan',d:'没有王冠，没有奖杯，但你有了几个真心的朋友和一肚子故事。这就是最真实的美国高中。'}
 };
-const END_ORDER=['love_ty','love_maddie','love_ethan','love_rox','love_chloe','secret','king','rockstar','mvp','scholar','expelled','loner','ordinary'];
+const END_ORDER=['love_ty','love_maddie','love_ethan','love_rox','love_chloe','secret','president','king','rockstar','mvp','scholar','expelled','loner','ordinary'];
 const ACH={
  first:['🎒','初来乍到','度过第一天'],social:['🦋','社交蝴蝶','认识全部 6 个人'],star:['🌟','万人迷','人气达到 80'],brain:['🧠','学神','成绩达到 90'],iron:['🦾','铁人','体能达到 80'],rich:['💰','小富翁','同时拥有 $200'],
- throw5:['🎯','完美传球','传球 5 投 5 中'],quiz:['💯','满分王','考试全对'],rhythm:['🥁','节奏大师','节奏游戏 90% 以上'],sayno:['🙅','我说不','在派对上拒绝来路不明的杯子'],brave:['🛡️','挺身而出','反击霸凌'],notes:['🔍','寻宝者','找到全部 3 张神秘纸条'],crush:['💗','心动','第一次确认心意'],honest:['😇','诚实','拒绝作弊']
+ throw5:['🎯','完美传球','传球 5 投 5 中'],quiz:['💯','满分王','考试全对'],rhythm:['🥁','节奏大师','节奏游戏 90% 以上'],sayno:['🙅','我说不','在派对上拒绝来路不明的杯子'],brave:['🛡️','挺身而出','反击霸凌'],notes:['🔍','寻宝者','找到全部 3 张神秘纸条'],crush:['💗','心动','第一次确认心意'],honest:['😇','诚实','拒绝作弊'],
+ shopper:['🛍️','剁手党','第一次在商店买东西'],gift:['🎁','送到心坎上','送出某人的最爱礼物'],buddy:['🤝','结伴同行','第一次带好友参加活动'],chef:['🍔','汉堡大师','打工一次做 8 个汉堡'],sp5:['⚡','意外体质','遇到 5 种突发事件'],president:['🗳️','主席大人','赢得学生会竞选'],cg8:['🖼️','回忆收藏家','收集 8 张 CG']
 };
 /* ========== 状态 ========== */
-let G=null,META=load('hs_meta_v1')||{end:{},ach:{},runs:0};
+let G=null,META=load('hs_meta_v1')||{end:{},ach:{},runs:0};META.cg=META.cg||{};META.sp=META.sp||{};
 function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function save(){if(G)localStorage.setItem('hs_save_v1',JSON.stringify(G));localStorage.setItem('hs_meta_v1',JSON.stringify(META))}
 function newGame(){
  const aff={},story={};for(const k in NPC){aff[k]=0;story[k]=0}
- G={day:1,slot:0,st:{pop:10,gpa:25,cha:15,fit:15,money:40},aff,story,met:{},flags:{},notes:0,unlock:0,hot:null,news:'',npcAt:{},dayLog:{},weekDone:{},promDate:null,done:{},seed:Math.floor(Math.random()*1e9),talked:{}};
+ G={day:1,slot:0,st:{pop:10,gpa:25,cha:15,fit:15,money:40},aff,story,met:{},flags:{},notes:0,unlock:0,hot:null,news:'',npcAt:{},dayLog:{},weekDone:{},promDate:null,done:{},seed:Math.floor(Math.random()*1e9),talked:{},v3:1,unl:{},bag:{},outfit:'',gifted:{},comp:{},spDay:{},votes:0,extra:0,know:{}};
  rollDay();save();
 }
 let rs=1;function rnd(){rs=(rs*16807)%2147483647;return (rs-1)/2147483646}
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
 function rollDay(){
- const pool=NEWS.filter(n=>!LOC[n[0]].lock||LOC[n[0]].lock<=G.unlock);
+ const pool=NEWS.filter(n=>isUnl(n[0]));
  const n=pool[(G.day*7+G.seed)%pool.length];G.hot=n[0];G.news=n[1];G.dayLog={};G.talked={};rollNpc();
 }
 function rollNpc(){
@@ -233,53 +250,61 @@ function rollNpc(){
  for(const k in NPC){const N=NPC[k];let opts=(G.slot==2?N.eve:N.like).filter(l=>open(l));if(!opts.length)continue;
   if(rnd()<.15&&G.slot<2)continue;G.npcAt[k]=opts[Math.floor(rnd()*opts.length)]}
 }
-function open(l){const L=LOC[l];return (!L.lock||L.lock<=G.unlock)&&L.t.includes(G.slot)}
+function isUnl(l){const L=LOC[l];return !L.lock||!!G.unl[L.lock]}
+function open(l){const L=LOC[l];return isUnl(l)&&L.t.includes(G.slot)}
+const LOCKMSG={w1:'第 1 周结束后解锁',town:'第 3 天解锁',bike:'在商店买一辆🚲旧自行车就能骑过去'};
 function stage(v,k){if(G&&G.flags['rom_'+k])return '恋人';return v>=85?'挚友':v>=60?'好友':v>=35?'朋友':v>=15?'认识':'陌生'}
 /* ========== 渲染 ========== */
 function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==id||(id!='title'&&s.id=='game'&&false)));$('#'+id).classList.add('on')}
-function hud(){
+function hud(){if(!G)return;
  const w=Math.ceil(G.day/5);$('#hday').textContent=`第${w}周 · ${WD[(G.day-1)%5]}`;
  const s=$('#hslot');s.textContent=SLOTE[G.slot]+' '+SLOTS[G.slot];s.className='slot'+(G.slot==2?' n':'');
  $('#hleft').textContent=G.day<DAYS?`距舞会 ${DAYS-G.day} 天`:'今晚就是舞会！';
  $('#hmoney').textContent='$'+G.st.money;
  $('#stats').innerHTML=Object.entries(STATS).map(([k,[n,e,c]])=>`<div class="st" id="st_${k}">${e} ${n}<span class="v">${G.st[k]}</span><div class="bar"><i style="width:${G.st[k]}%;background:${c}"></i></div></div>`).join('');
  const g=weekGoals();$('#gdot').classList.toggle('on',g.goals.every(x=>x[1])&&!G.weekDone[g.w]);
+ $('#hfit').textContent=G.outfit&&ITEMS[G.outfit]?ITEMS[G.outfit].e:'';
+ const sb=document.querySelector('[data-nav=shop]');if(sb)sb.classList.toggle('lk',!G.unl.shop);
 }
 function por(k){return `assets/npc_${k}.webp`}
-function renderMap(){
+function renderMap(){if(!G)return;
  AU.music('map');hud();const m=$('#map');m.querySelectorAll('.pin').forEach(p=>p.remove());
  const here={};for(const k in G.npcAt)(here[G.npcAt[k]]=here[G.npcAt[k]]||[]).push(k);
  let i=0;
- for(const l in LOC){const L=LOC[l];const locked=L.lock&&L.lock>G.unlock,closed=!locked&&!L.t.includes(G.slot);
+ for(const l in LOC){const L=LOC[l];const locked=!isUnl(l),closed=!locked&&!L.t.includes(G.slot);
   const b=document.createElement('button');b.className='pin'+(locked?' lock':closed?' closed':'')+(G.hot==l&&!locked&&!closed?' hot':'');
   b.style.left=L.x+'%';b.style.top=L.y+'%';b.style.animationDelay=(i++*0.04)+'s';
   const faces=(here[l]||[]).map(k=>`<span class="face${storyReady(k,l)?' bang':''}" style="background-image:url(${por(k)});background-color:${NPC[k].c}"></span>`).join('');
   b.innerHTML=`<div class="faces">${faces}</div><div class="lb"><span class="e">${locked?'🔒':closed?'💤':L.e}</span>${L.n}${G.hot==l&&!locked&&!closed?' ✨':''}</div><div class="tail"></div>`;
-  b.onclick=()=>locked?(AU.sfx('nope'),toast(L.lock==1?'完成第 1 周目标后解锁':'完成第 2 周目标后解锁')):closed?(AU.sfx('nope'),toast(G.slot==2?'晚上关门了，去别处看看':'这个时间还没开')):openLoc(l);
+  b.onclick=()=>locked?(AU.sfx('nope'),toast(LOCKMSG[L.lock])):closed?(AU.sfx('nope'),toast(G.slot==2?'晚上关门了，去别处看看':'这个时间还没开')):openLoc(l);
   m.appendChild(b)}
 }
-function storyReady(k,l){const s=STORY[k][G.story[k]];return s&&G.aff[k]>=s.a&&s.loc.includes(l)}
+function nextStory(k,any){const arr=STORY[k],done=(G.sDone&&G.sDone[k])||{};
+ for(let i=0;i<arr.length;i++){if(done[i])continue;if(!any&&G.aff[k]<arr[i].a)return -1;return i}return -1}
+function storyReady(k,l){const i=nextStory(k);return i>=0&&STORY[k][i].loc.includes(l)}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
 function closeSheet(){$('#sheet').classList.remove('on');$('#shade').classList.remove('on')}
 $('#shade').onclick=closeSheet;
-function fxStr(fx,mult){const o=[];for(const k in fx){if(k=='aff')continue;const v=Math.round(fx[k]*(mult&&fx[k]>0?mult:1));if(!v)continue;o.push(k=='money'?(v>0?'+$'+v:'-$'+(-v)):(v>0?'+':'')+v+STATS[k][1])}return o.join(' ')}
+function fxStr(fx,mult){const o=[];for(const k in fx){if(k=='aff')continue;if(k=='votes'){o.push('+'+fx[k]+'🗳️');continue}const v=Math.round(fx[k]*(mult&&fx[k]>0?mult:1));if(!v)continue;o.push(k=='money'?(v>0?'+$'+v:'-$'+(-v)):(v>0?'+':'')+v+STATS[k][1])}return o.join(' ')}
 let BUSY=false;
-function openLoc(l){if(BUSY)return;
+function openLoc(l){if(!G||BUSY)return;
  const L=LOC[l],hot=G.hot==l?2:1;
  let h=`<div class="hd" style="background-image:url(assets/bg_${L.bg}.webp)"><h3>${L.e} ${L.n}</h3><button class="x" onclick="closeSheet()">✕</button>${hot>1?'<span class="tag">✨ 今日热点 收获×2</span>':''}</div>`;
  for(const k in G.npcAt){if(G.npcAt[k]!=l)continue;const N=NPC[k];const rdy=storyReady(k,l);const v=G.aff[k];
   h+=`<button class="opt" data-npc="${k}"><span class="ic" style="background-image:url(${por(k)});background-color:${N.c}"></span><span class="tx"><b>${G.met[k]?'找'+N.n.split(' ')[0]+'聊聊':'认识 '+N.n}${rdy?'<span class="bang">新剧情</span>':''}</b><small>${G.met[k]?stage(v,k)+' · 好感 '+v:N.bio}</small><div class="hb"><i style="width:${v}%"></i></div></span></button>`;
-  if(G.day>=16&&G.met[k]&&k!='grimes'&&!G.promDate&&!G.flags['ask_'+k])h+=`<button class="opt" data-ask="${k}"><span class="ic">💌</span><span class="tx"><b>邀请${N.n.split(' ')[0]}当舞伴</b><small>好感越高越可能答应</small></span></button>`;
+  if(G.unl.shop&&G.met[k]&&G.gifted[k]!==G.day&&Object.keys(G.bag).some(i=>G.bag[i]>0&&ITEMS[i]&&ITEMS[i].cat=='gift'))h+=`<button class="opt" data-gift="${k}"><span class="ic">🎁</span><span class="tx"><b>送礼物给${N.n.split(' ')[0]}</b><small>不花时间 · 每人每天一次</small></span></button>`;
+  if(G.day>=22&&G.met[k]&&k!='grimes'&&!G.promDate&&!G.flags['ask_'+k])h+=`<button class="opt" data-ask="${k}"><span class="ic">💌</span><span class="tx"><b>邀请${N.n.split(' ')[0]}当舞伴</b><small>好感越高越可能答应</small></span></button>`;
  }
- const acts=[ACT[l]];if(ACT2[l])acts.push(ACT2[l]);
- acts.forEach((a,i)=>{const ok=!a.req||meets(a.req);h+=`<button class="opt${ok?'':' dis'}" data-act="${i}"><span class="ic">${i?'🛍️':L.e}</span><span class="tx"><b>${a.t}</b><small>${ok?a.d:reqStr(a.req)}</small></span><span class="gain">${fxStr(a.fx,hot)}</span></button>`});
+ const acts=[ACT[l]];if(ACT2[l])acts.push(ACT2[l]);if(ACT3[l]&&(!ACT3[l].hide||ACT3[l].need()))acts.push(ACT3[l]);
+ acts.forEach((a,i)=>{const ok=(!a.req||meets(a.req))&&(!a.need||a.need());if(!ok&&a.need&&!a.need())a.d0=a.nd;h+=`<button class="opt${ok?'':' dis'}" data-act="${i}"><span class="ic">${a.shop?'🛍️':a.job?'🍔':a.need?(l=='hall'?'🗳️':'🎸'):i?'✨':L.e}</span><span class="tx"><b>${a.t}</b><small>${ok?a.d:a.need&&!a.need()?a.nd:reqStr(a.req)}</small></span><span class="gain">${a.job?'💵$8+':fxStr(a.fx,hot)}</span></button>`});
  const sh=$('#sheet');sh.innerHTML=h;sh.scrollTop=0;sh.classList.add('on');$('#shade').classList.add('on');
  sh.querySelectorAll('[data-npc]').forEach(b=>b.onclick=()=>{closeSheet();talk(b.dataset.npc,l)});
  sh.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{closeSheet();askProm(b.dataset.ask,l)});
- sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const a=acts[+b.dataset.act];if(a.req&&!meets(a.req)){toast(reqStr(a.req));return}closeSheet();doAct(l,a,hot)});
+ sh.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>{closeSheet();giftPick(b.dataset.gift,l)});
+ sh.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const a=acts[+b.dataset.act];if(a.need&&!a.need()){AU.sfx('nope');toast(a.nd);return}if(a.req&&!meets(a.req)){toast(reqStr(a.req));return}closeSheet();if(a.shop){shop('wear');return}doAct(l,a,hot)});
 }
-function meets(r){for(const k in r){if(k=='money'?G.st.money<r[k]:G.st[k]<r[k])return false}return true}
-function reqStr(r){return '需要'+Object.entries(r).map(([k,v])=>k=='money'?'$'+v:STATS[k][0]+' '+v).join('、')}
+function meets(r){for(const k in r){if(k=='item'?!(G.bag[r[k]]>0):k=='money'?G.st.money<r[k]:G.st[k]<r[k])return false}return true}
+function reqStr(r){return '需要'+Object.entries(r).map(([k,v])=>k=='item'?'道具'+ITEMS[v].e+ITEMS[v].n:k=='money'?'$'+v:STATS[k][0]+' '+v).join('、')}
 /* ========== 效果 ========== */
 function apply(fx,mult){
  if(!fx)return;const fl=[];let sc=0,ms=0;
@@ -287,6 +312,7 @@ function apply(fx,mult){
   if(k=='aff'){for(const n in fx.aff){const v=fx.aff[n];const before=G.aff[n];G.aff[n]=Math.max(0,Math.min(100,before+v));G.met[n]=1;sc+=v*1.2;fl.push([`${v>0?'💗+':'💔'}${v} ${NPC[n].n.split(' ')[0]}`,v>0?'love':'neg']);
     const sb=stage(before,n),sa=stage(G.aff[n],n);if(sa!=sb&&v>0)setTimeout(()=>{AU.sfx('great');AU.vib([20,30,20]);toast(`${NPC[n].n.split(' ')[0]} 关系升级：${sa}！`)},900)}continue}
   let v=fx[k];if(mult&&v>0)v=Math.round(v*mult);if(!v)continue;
+  if(k=='votes'){G.votes=(G.votes||0)+v;fl.push([`🗳️ 支持率 +${v}`,'pos']);sc+=v;continue}
   if(k=='money'){ms+=v;G.st.money=Math.max(0,G.st.money+v);fl.push([v>0?`💵 +$${v}`:`💸 -$${-v}`,v>0?'pos':'neg'])}
   else{const b=G.st[k];G.st[k]=Math.max(0,Math.min(100,b+v));v=G.st[k]-b;if(!v)continue;sc+=v;fl.push([`${STATS[k][1]} ${STATS[k][0]} ${v>0?'+':''}${v}`,v>0?'pos':'neg'])}
   G.dayLog[k]=(G.dayLog[k]||0)+v;
@@ -296,12 +322,13 @@ function apply(fx,mult){
  checkAch();
 }
 function fb(good){AU.sfx(good?'good':'bad');AU.vib(good?[14]:[30,40,30]);const f=$('#flash');f.className='';void f.offsetWidth;f.className=good?'pos':'neg';if(!good){const a=$('#app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');setTimeout(()=>a.classList.remove('shake'),480)}}
+function clearFloats(){const c=$('#floats');if(c)c.innerHTML=''}
 function floats(list){const c=$('#floats');list.forEach((f,i)=>setTimeout(()=>{const d=document.createElement('div');d.className='fl '+f[1];d.textContent=f[0];c.appendChild(d);setTimeout(()=>d.remove(),1700)},i*180))}
 function ach(id){if(META.ach[id])return;META.ach[id]=1;save();const a=ACH[id];setTimeout(()=>{AU.sfx('great');toast(`🏆 成就解锁：${a[0]} ${a[1]}`)},400)}
-function checkAch(){const s=G.st;if(Object.keys(G.met).length>=6)ach('social');if(s.pop>=80)ach('star');if(s.gpa>=90)ach('brain');if(s.fit>=80)ach('iron');if(s.money>=200)ach('rich');if(G.notes>=3)ach('notes');if(ROM.some(k=>G.flags['rom_'+k]))ach('crush')}
+function checkAch(){if(!G)return;const s=G.st;if(Object.keys(G.met).length>=6)ach('social');if(s.pop>=80)ach('star');if(s.gpa>=90)ach('brain');if(s.fit>=80)ach('iron');if(s.money>=200)ach('rich');if(G.notes>=3)ach('notes');if(ROM.some(k=>G.flags['rom_'+k]))ach('crush');if(Object.keys(META.cg).length>=8)ach('cg8');if(Object.keys(META.sp).length>=5)ach('sp5')}
 /* ========== 场景引擎 ========== */
 let SC=null;
-const BGM={class:'study',library:'study',cafe:'cafe',hall:'cafe',field:'sport',gym:'sport',party:'party',town:'night',parking:'cafe',room:'night',prom:'romance'};
+const BGM={lake:'outing',class:'study',library:'study',cafe:'cafe',hall:'cafe',field:'sport',gym:'sport',party:'party',town:'night',parking:'cafe',room:'night',prom:'romance'};
 function trackFor(ev){return ev.mus||BGM[ev.bg]||'map'}
 function scene(ev,done){
  SC={ev,i:0,done};AU.music(trackFor(ev));AU.sfx('whoosh');show('scene');$('#game').classList.add('on');
@@ -317,9 +344,9 @@ const TW={on:false,t:null,el:null,chars:[],i:0,cb:null};
 const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 function typeInto(el,text,cb){finishType(true);const chars=Array.from(text);TW.on=true;TW.el=el;TW.chars=chars;TW.i=0;TW.cb=cb;
  const paint=()=>{el.innerHTML=esc(chars.slice(0,TW.i).join(''))+'<span style="visibility:hidden">'+esc(chars.slice(TW.i).join(''))+'</span>'};paint();
- TW.t=setInterval(()=>{TW.i=Math.min(chars.length,TW.i+1);paint();if(TW.i%3==0)AU.sfx('blip');if(TW.i>=chars.length)finishType()},26)}
+ TW.t=setInterval(()=>{TW.i=Math.min(chars.length,TW.i+(window.__fast?999:1));paint();if(TW.i%3==0)AU.sfx('blip');if(TW.i>=chars.length)finishType()},26)}
 function finishType(silent){if(!TW.on)return;clearInterval(TW.t);TW.on=false;TW.el.textContent=TW.chars.join('');const cb=TW.cb;TW.cb=null;if(!silent&&cb)cb()}
-function who(w){return w=='me'?'你':NPC[w]?NPC[w].n:w=='brad'?'布拉德':w=='mom'?'妈妈':w=='host'?'寄宿家庭妈妈':''}
+function who(w){return w=='me'?'你'+(G&&G.outfit&&ITEMS[G.outfit]?' '+ITEMS[G.outfit].e:''):NPC[w]?NPC[w].n:w=='brad'?'布拉德':w=='mom'?'妈妈':w=='host'?'寄宿家庭妈妈':''}
 function step(){
  const {ev}=SC;const box=$('#box');
  if(SC.i<ev.lines.length){
@@ -342,9 +369,11 @@ function choose(c){
  $('#scene').onclick=null;
  if(c.set)G.flags[c.set]=1;
  if(c.ach)ach(c.ach);
- if(c.mini){runMini(c.mini,score=>{show('scene');$('#game').classList.add('on');AU.music(trackFor(SC.ev));const res=c.after(score);apply(res.fx);reply(res.r,res.next)});return}
+ if(c.mini){runMini(c.mini,score=>{show('scene');$('#game').classList.add('on');AU.music(trackFor(SC.ev));const res=c.after(score);apply(res.fx);if(res.cg){showCG(res.cg,()=>reply(res.r,res.next));return}reply(res.r,res.next)});return}
  apply(c.fx,c.mult);
+ if(c.mus)AU.music(c.mus);
  if(c.go){const r=c.go();if(r)return}
+ if(c.cg){setTimeout(()=>showCG(c.cg,()=>reply(c.r,c.next)),350);return}
  reply(c.r,c.next);
 }
 function reply(r,next){
@@ -360,11 +389,12 @@ function reply(r,next){
 function endScene(){finishType(true);$('#scene').onclick=null;const d=SC&&SC.done;SC=null;$('#por').classList.remove('on');$('#por').dataset.k='';$('#scene').classList.remove('on');save();if(d)d()}
 /* ========== 行动 ========== */
 function talk(k,l){
- const first=!G.met[k];G.met[k]=1;const s=STORY[k][G.story[k]];
- if(s&&G.aff[k]>=s.a&&s.loc.includes(l)){
-  G.story[k]++;scene({bg:LOC[l].bg,loc:l,who:k,lines:s.lines,ch:s.ch,mus:s.m},advance);return}
+ G.met[k]=1;const si=nextStory(k);const s=si>=0?STORY[k][si]:null;
+ if(s&&s.loc.includes(l)){
+  G.sDone=G.sDone||{};G.sDone[k]=G.sDone[k]||{};G.sDone[k][si]=1;G.story[k]=si+1;scene({bg:LOC[l].bg,loc:l,who:k,lines:s.lines,ch:s.ch,mus:s.m},advance);return}
  const t=pickTalk(k,l);
- const near=s?(s.a>G.aff[k]?`|（再提升 ${s.a-G.aff[k]} 点好感，${NPC[k].n.split(' ')[0]}会有新剧情）`:`|（${NPC[k].n.split(' ')[0]}的下一段剧情发生在：${s.loc.map(x=>LOC[x].n).join(' / ')}）`):null;
+ const hi=nextStory(k,1),nx=hi>=0?STORY[k][hi]:null;
+ const near=nx?(G.aff[k]<nx.a?`|（再提升 ${nx.a-G.aff[k]} 点好感，${NPC[k].n.split(' ')[0]}会有新剧情）`:`|（${NPC[k].n.split(' ')[0]}的下一段剧情发生在：${nx.loc.map(x=>LOC[x].n).join(' / ')}）`):null;
  scene({bg:LOC[l].bg,loc:l,who:k,lines:[k+'|'+t[1]],ch:t[2]},()=>{if(near&&Math.random()<.5)toast(near.slice(1));advance()});
 }
 function cfx(k,f){const o={};for(const x in f){if(x=='a')o.aff={[k]:f.a};else o[x]=f[x]}return o}
@@ -382,32 +412,36 @@ function pickRand(l){const pool=RAND[l];G.randSeen=G.randSeen||{};let seen=G.ran
  if(!un.length){const last=seen[seen.length-1];seen=[];un=all.filter(i=>i!==last);if(!un.length)un=all}
  const i=un[Math.floor(Math.random()*un.length)];seen.push(i);G.randSeen[l]=seen;return pool[i]}
 function doAct(l,a,hot){
+ if(!G)return;if(trySpecial(l,a,hot))return;
+ if(a.job){G.flags.worked2=1;runMini('burger',n=>{show('game');if(n>=8)ach('chef');apply({money:8+n*6,cha:n>=3?1:0});toast(`🍔 做了 ${n} 个汉堡，赚到 $${8+n*6}`);setTimeout(advance,600)});return}
  const rr=Math.random();if(l=='gym'||l=='field')G.flags.worked=1;
  // 神秘纸条
  const nt=NOTES[G.notes];
  if(nt&&nt.loc==l&&G.day>=3&&rr<.45){G.notes++;apply(a.fx,hot);scene({bg:LOC[l].bg,loc:l,lines:nt.lines.concat([`|🔍 神秘纸条 ${G.notes}/3`])},advance);return}
  const pool=RAND[l];
- if(pool&&rr<.42){const ev=pickRand(l);apply(a.fx,hot);setTimeout(()=>scene({bg:LOC[l].bg,loc:l,lines:ev.lines,ch:ev.ch},advance),500);return}
+ if(pool&&rr<.36){const ev=pickRand(l);apply(a.fx,hot);setTimeout(()=>scene({bg:LOC[l].bg,loc:l,lines:ev.lines,ch:ev.ch},advance),500);return}
  if(l=='gym'||l=='field')G.flags.worked=1;
  apply(a.fx,hot);
  const flavor={class:'你记了满满三页笔记。',cafe:'今天的午餐是神秘肉饼，你勇敢地吃完了。',library:'窗外的阳光正好，作业写得飞快。',hall:'储物柜前人来人往，你认识了几张新面孔。',gym:'汗水湿透了 T 恤，镜子里的你好像结实了一点。',field:'教练冲你点了点头。',parking:'车洗得锃亮，车主多给了你小费。',town:'老板夸你干活利落。',home:'寄宿家庭的狗趴在你脚边睡着了。'};
- setTimeout(()=>{toast(a.t+' · '+(a===ACT2[l]?'焕然一新！':flavor[l]));advance()},700);
+ flavor.lake='湖面上的风很温柔。';
+ setTimeout(()=>{toast(a.t+' · '+(a===ACT2[l]||a===ACT3[l]?'不错的选择！':flavor[l]));advance()},700);
 }
 function askProm(k,l){
  G.flags['ask_'+k]=1;G.met[k]=1;const v=G.aff[k];const yes=v>=70||G.flags['rom_'+k];
  const N=NPC[k];
  scene({bg:LOC[l].bg,loc:l,who:k,mus:'romance',lines:['me|那个……春季舞会，你愿意当我的舞伴吗？',yes?`${k}|……我还以为你永远不会问呢！当然愿意！`:`${k}|啊……对不起，我已经答应别人了。不过我们还是朋友，对吧？`]},()=>{
-  if(yes){G.promDate=k;apply({aff:{[k]:8},pop:3});toast(`💌 ${N.n.split(' ')[0]}答应做你的舞伴了！`)}else apply({aff:{[k]:-3}});advance()});
+  if(yes){G.promDate=k;G.flags.asked=1;apply({aff:{[k]:8},pop:3});toast(`💌 ${N.n.split(' ')[0]}答应做你的舞伴了！`)}else apply({aff:{[k]:-3}});advance()});
 }
 /* ========== 时间推进 ========== */
-function advance(){
+function advance(){if(!G)return;
  save();
+ if(G.extra>0){G.extra--;save();setTimeout(()=>toast('⚡ 能量饮料生效：本时段再行动一次！'),300);renderMap();return}
  G.slot++;
  if(G.slot>2){dayEnd();return}
  rollNpc();save();
  if(!triggerScheduled())renderMap();
 }
-function dayEnd(){
+function dayEnd(){if(!G)return;
  if(G.day==1)ach('first');
  const log=Object.entries(G.dayLog).filter(([k,v])=>v).map(([k,v])=>`<span class="${v>0?'p':'n'}">${k=='money'?'💵 '+(v>0?'+$':'-$')+Math.abs(v):STATS[k][1]+' '+(v>0?'+':'')+v}</span>`).join('');
  const nd=G.day+1;
@@ -421,37 +455,42 @@ function dayEnd(){
   <div class="news"><div class="t">📢 明日校园 · 第 ${nd} 天</div>${G.news}${tip?`<br>📌 ${tip}`:''}</div>
   <button class="big" id="mok">迎接第 ${nd} 天 ☀️</button>`,()=>{if(wEnd)weekReview(Math.ceil((nd-1)/5),()=>{if(!triggerScheduled())renderMap()});else if(!triggerScheduled())renderMap()});},800);
 }
-const TEASE={3:'今天下午：橄榄球队公开选拔！',5:'今天上午化学小测，晚上克洛伊家开派对',8:'今天早上……好像有人在议论你',10:'今晚是返校节比赛日！',12:'下午停车场好像不太平',13:'今晚会有人找你……',14:'今天上午期中考试！',15:'今晚小镇乐队之夜',16:'舞会邀请周开始了',18:'今晚泰勒家后院篝火派对',20:'今晚就是春季舞会！'};
-function modal(html,onok){BUSY=false;const m=$('#modal');m.innerHTML=`<div class="card">${html}</div>`;m.classList.add('on');const b=m.querySelector('#mok');if(b)b.onclick=()=>{m.classList.remove('on');onok&&onok()}}
+const TEASE={2:'早上有好东西：商店开张！',3:'小镇街区开放 · 下午橄榄球队选拔',5:'上午化学小测 · 晚上克洛伊家派对（可带好友）',6:'学生会竞选开始报名',8:'早上……好像有人在议论你',10:'今晚返校节比赛（可带好友）',11:'下午定竞选口号',12:'下午停车场好像不太平',13:'下午考前复习（可带好友）· 今晚有人找你',14:'上午期中考试！',15:'今晚小镇乐队之夜（可带好友）',16:'早上妈妈要视频',17:'今晚……布拉德好像有动作',18:'今晚泰勒家后院篝火（可带好友）',20:'今晚枫叶湖野餐（可带好友）',21:'上午竞选辩论！',22:'舞会邀请周开始',25:'上午期末考试',27:'下午竞选投票日',30:'今晚就是春季舞会！'};
+function modal(html,onok){BUSY=false;clearFloats();const m=$('#modal');m.innerHTML=`<div class="card">${html}</div>`;m.classList.add('on');const b=m.querySelector('#mok');if(b)b.onclick=()=>{m.classList.remove('on');onok&&onok()}}
 /* ========== 周目标 ========== */
 function weekGoals(day){
- const d=day||G.day;const w=Math.min(4,Math.ceil(d/5));const s=G.st,f=G.flags;
- const maxAff=Math.max(...Object.values(G.aff)),n60=Object.values(G.aff).filter(v=>v>=60).length;
- const W={1:{goals:[['认识 3 个人',Object.keys(G.met).length>=3,Object.keys(G.met).length+'/3'],['成绩达到 35',s.gpa>=35,s.gpa+'/35'],['去健身房或球场锻炼一次',!!f.worked||s.fit>=25,'']],rew:'解锁 🏈橄榄球场 + 🚗停车场，+$30',fx:{money:30},unlock:1},
-  2:{goals:[['人气达到 30',s.pop>=30,s.pop+'/30'],['和任意一人好感达到 35',maxAff>=35,maxAff+'/35'],['参加返校节比赛',!!f.game,'']],rew:'解锁 🍦小镇街区，魅力 +5',fx:{cha:5},unlock:2},
-  3:{goals:[['任意属性达到 55',Math.max(s.pop,s.gpa,s.cha,s.fit)>=55,Math.max(s.pop,s.gpa,s.cha,s.fit)+'/55'],['期中考试及格',!!f.midpass,''],['存够 $80（舞会礼服钱）',s.money>=80,'$'+s.money+'/80']],rew:'人气 +6，体能 +4',fx:{pop:6,fit:4}},
-  4:{goals:[['找到舞会舞伴',!!G.promDate,''],['两个人好感达到 60',n60>=2,n60+'/2'],['人气达到 50',s.pop>=50,s.pop+'/50']],rew:'舞会人气 +10',fx:{pop:10}}};
+ const d=day||G.day;const w=Math.min(6,Math.ceil(d/5));const s=G.st,f=G.flags;
+ const av=Object.values(G.aff),maxAff=Math.max(...av),n50=av.filter(v=>v>=50).length,n60=av.filter(v=>v>=60).length;const mx=Math.max(s.pop,s.gpa,s.cha,s.fit);const nc=Object.keys(G.comp||{}).length;
+ const W={1:{goals:[['认识 3 个人',Object.keys(G.met).length>=3,Object.keys(G.met).length+'/3'],['成绩达到 30',s.gpa>=30,s.gpa+'/30'],['去健身房或球场锻炼一次',!!f.worked||s.fit>=22,'']],rew:'解锁 🏈橄榄球场 + 🚗停车场，+$30',fx:{money:30},unlock:'w1'},
+  2:{goals:[['人气达到 25',s.pop>=25,s.pop+'/25'],['在商店买一件东西',!!f.bought,''],['和任意一人好感达到 30',maxAff>=30,maxAff+'/30']],rew:'+$40，魅力 +3',fx:{money:40,cha:3}},
+  3:{goals:[['期中考试及格',!!f.midpass,''],['送出一份礼物',!!f.gave,''],['任意属性达到 45',mx>=45,mx+'/45']],rew:'人气 +5，体能 +3',fx:{pop:5,fit:3}},
+  4:{goals:[['两个人好感达到 50',n50>=2,n50+'/2'],['带好友参加一次活动',nc>=1,nc+'/1'],['存款达到 $60',s.money>=60,'$'+s.money+'/60']],rew:'+$50',fx:{money:50}},
+  5:{goals:[['任意属性达到 65',mx>=65,mx+'/65'],['买到 👔舞会礼服',!!G.bag.suit,''],['人气达到 50',s.pop>=50,s.pop+'/50']],rew:'魅力 +5',fx:{cha:5}},
+  6:{goals:[['找到舞会舞伴',!!G.promDate,''],['三个人好感达到 60',n60>=3,n60+'/3'],['人气达到 60',s.pop>=60,s.pop+'/60']],rew:'舞会人气 +10',fx:{pop:10}}};
  return Object.assign({w},W[w]);
 }
 function goalHtml(g){return g.goals.map(([t,ok,p])=>`<div class="goal${ok?' done':''}"><span class="ck">${ok?'✓':''}</span>${t}<small>${ok?'完成':p}</small></div>`).join('')+`<div class="rew">🎁 全部完成奖励：${g.rew}</div>`}
 function weekReview(w,next){
  const g=weekGoals(w*5);const ok=g.goals.every(x=>x[1]);
- if(ok&&!G.weekDone[w]){G.weekDone[w]=1;if(g.unlock)G.unlock=Math.max(G.unlock,g.unlock);apply(g.fx);confetti()}
- else if(g.unlock&&!ok){G.unlock=Math.max(G.unlock,g.unlock)} // 不卡进度：地点照样解锁，但没奖励
+ if(ok&&!G.weekDone[w]){G.weekDone[w]=1;if(g.unlock)G.unl[g.unlock]=1;apply(g.fx);confetti()}
+ else if(g.unlock&&!ok){G.unl[g.unlock]=1} // 不卡进度：地点照样解锁，但没奖励
  save();
- modal(`<div class="em">${ok?'🎉':'📋'}</div><h2>第 ${w} 周总结</h2><div class="sub">${ok?'全部达成！奖励已发放':'没全部完成也没关系，新地点照样开放'}</div>${goalHtml(g)}<button class="big ${ok?'gold':''}" id="mok">开始第 ${w+1} 周</button>`,next);
+ modal(`<div class="em">${ok?'🎉':'📋'}</div><h2>第 ${w} 周总结</h2><div class="sub">${ok?'全部达成！奖励已发放':g.unlock?'没全部完成也没关系，新地点照样开放':'没全部完成也没关系，下周继续加油'}</div>${goalHtml(g)}<button class="big ${ok?'gold':''}" id="mok">${w+1>=6?'最后一周！舞会在等你':'开始第 '+(w+1)+' 周'}</button>`,next);
 }
 function confetti(){AU.sfx('win');AU.vib([20,40,20,40]);const cs=['#ff5a7a','#ffcf3f','#3d7bff','#2fbf71','#b16bff'];for(let i=0;i<40;i++){const d=document.createElement('div');d.className='confetti';d.style.left=Math.random()*100+'%';d.style.background=cs[i%5];d.style.animationDuration=(1.6+Math.random()*1.6)+'s';d.style.animationDelay=Math.random()*.5+'s';$('#app').appendChild(d);setTimeout(()=>d.remove(),4000)}}
 /* ========== 固定剧情 ========== */
 function triggerScheduled(){
  const key=G.day+'_'+G.slot;if(G.done[key])return false;
  const f=SCHED[key];if(!f)return false;G.done[key]=1;G.lastSched=key;
- const ev=f();if(!ev)return false;scene(ev,advanceAfterSched);return true;
+ const ev=f();if(!ev)return false;
+ const act=ACTMAP[key];if(act){withCompanion(act,ev);return true}
+ scene(ev,advanceAfterSched);return true;
 }
-const FREE={'1_0':1,'8_0':1,'16_0':1,'17_0':1};
+const ACTMAP={'5_2':'party','10_2':'game','13_1':'study','15_2':'band','18_2':'bonfire','20_2':'outing'};
+const FREE={'1_0':1,'2_0':1,'3_0':1,'6_0':1,'8_0':1,'11_1':1,'16_0':1,'22_0':1};
 function advanceAfterSched(){if(G.day==1&&G.slot==0&&!META.tut){META.tut=1;save();tutorial(()=>renderMap());return}if(FREE[G.lastSched])renderMap();else advance()}
 const SCHED={
- '1_0':()=>({bg:'hall',place:'🏫 枫岭高中',lines:['|九月。你拖着行李箱，第一次走进枫岭高中的走廊。','|从中国来的交换生“林乐”，同学们很快会叫你 Leo。','ethan|嘿！你就是交换生吧？我是伊森，学生会派我来带你。','ethan|三条生存法则：食堂周二的肉饼别碰；拉拉队的桌子别乱坐；格莱姆斯老师的课千万别迟到。','ethan|还有——20 天后就是春季舞会。全校都在为这个疯狂。'],
+ '1_0':()=>({bg:'hall',place:'🏫 枫岭高中',lines:['|九月。你拖着行李箱，第一次走进枫岭高中的走廊。','|从中国来的交换生“林乐”，同学们很快会叫你 Leo。','ethan|嘿！你就是交换生吧？我是伊森，学生会派我来带你。','ethan|三条生存法则：食堂周二的肉饼别碰；拉拉队的桌子别乱坐；格莱姆斯老师的课千万别迟到。','ethan|还有——30 天后就是春季舞会。全校都在为这个疯狂。'],
   ch:[{t:'“谢啦！你是我在美国的第一个朋友！”',fx:{aff:{ethan:12}},r:'ethan|朋友！我……我会把这句话记在日记里的。'},{t:'“那个肉饼……有这么可怕？”',fx:{aff:{ethan:8},cha:1},r:'ethan|上学期有人吃完，在厕所待了一整节课。我没开玩笑。'},{t:'“我是来交朋友的，越多越好！”',fx:{pop:3,aff:{ethan:6}},r:'ethan|有野心！那你可得多在校园里转转。'}]}),
  '3_1':()=>({bg:'field',place:'🏈 橄榄球场',who:'ty',lines:['|球场边挤满了人。橄榄球队今天公开选拔！','ty|新同学！来试试？五次传球，进三个就算过关！'],
   ch:[{t:'“我来！”（传球小游戏）',mini:'throw',after:s=>{G.flags.tryout=s;if(s>=3){G.flags.team=1;return{fx:{fit:5,pop:8,aff:{ty:10}},r:`ty|5 投 ${s} 中！欢迎加入枫岭美洲狮队！`}}return{fx:{fit:2,pop:2,aff:{ty:4}},r:`ty|${s} 个，差一点！多去健身房练练，下次一定行。`}}},
@@ -467,7 +506,7 @@ const SCHED={
       {t:'请伊森查出发帖的 IP',fx:{gpa:2,aff:{ethan:5,chloe:-4},pop:3},r:'ethan|查到了，是珍珠帮的小号。我已经发给学生会了。'},
       {t:'默默忍下来',fx:{pop:-6},r:'|那一整天，你在食堂一个人吃饭。'}]}),
  '10_2':()=>G.flags.team?({bg:'field',place:'🏟️ 返校节比赛',who:'ty',lines:['|返校节比赛日！看台上座无虚席，最后两分钟，美洲狮队落后 4 分。','ty|Leo！教练让你上！就看你的了！'],
-  ch:[{t:'冲上场！（传球小游戏）',mini:'throw',after:s=>{G.flags.game=1;if(s>=3){G.flags.win=1;return{fx:{pop:12,fit:3,aff:{ty:8,maddie:5}},r:'|达阵！！全场沸腾，你被队友们抛向空中！'}}return{fx:{pop:3,aff:{ty:3}},r:'|差了一点点……但看台上有人在喊你的名字。'}}}]})
+  ch:[{t:'冲上场！（传球小游戏）',mini:'throw',after:s=>{G.flags.game=1;if(G.flags.tyBoost&&s<5){s++;toast('🤝 泰勒的默契传球：命中 +1')}if(s>=3){G.flags.win=1;return{fx:{pop:12,fit:3,aff:{ty:8,maddie:5}},cg:'game',r:'|达阵！！全场沸腾，你被队友们抛向空中！'}}return{fx:{pop:3,aff:{ty:3}},r:'|差了一点点……但看台上有人在喊你的名字。'}}}]})
   :({bg:'field',place:'🏟️ 返校节比赛',who:'maddie',lines:['|返校节比赛日！你挤在看台上，拉拉队正在场边热场。','maddie|嘿！我们缺一个人领喊口号——你上来，跟着节拍拍手！'],
   ch:[{t:'跳下看台！（节奏小游戏）',mini:'rhythm',after:s=>{G.flags.game=1;return s>=70?{fx:{pop:9,cha:3,aff:{maddie:10}},r:'maddie|天哪你节奏感超好！全场都跟着你喊！'}:{fx:{pop:3,aff:{maddie:4}},r:'maddie|哈哈，虽然有点乱，但气氛到了！'}}},
       {t:'在看台上喊加油',fx:{pop:2},go:()=>{G.flags.game=1},r:'|美洲狮队赢了！你喊哑了嗓子。'}]}),
@@ -480,27 +519,29 @@ const SCHED={
       {t:'不回，关机睡觉',fx:{cha:2},ach:'honest',r:'|你把手机扣在桌上。靠自己，才睡得着。'},
       {t:'截图发给格莱姆斯老师',fx:{aff:{grimes:10},cha:2},ach:'honest',set:'report',r:'grimes|（凌晨回复）收到。考试会换卷子。谢谢你，林同学。'}]}),
  '14_0':()=>({mus:'tense',bg:'class',place:'📝 期中考试',who:'grimes',lines:G.flags.cheat?['grimes|期中考试开始。我昨晚……临时换了卷子。','|你手心里的答案，一个都对不上。']:['grimes|期中考试。八道题，四个选项，每题五秒。','grimes|祝你们好运。你们会需要的。'],
-  ch:[{t:'拿起笔（考试小游戏）',mini:'quiz2',after:s=>{let fx;const pass=s>=4;if(pass)G.flags.midpass=1;
+  ch:[{t:'拿起笔（考试小游戏）',mini:'quiz2',after:s=>{let fx;if(G.flags.studyG)s=Math.min(8,s+2);else if(G.flags.studyP||G.flags.studyX2)s=Math.min(8,s+1);const pass=s>=4;if(pass)G.flags.midpass=1;
     if(G.flags.cheat&&Math.random()<.6){G.flags.caught=1;return{fx:{gpa:-10,pop:-8,aff:{grimes:-20}},r:'grimes|林同学，你桌上那张纸是什么？……跟我去办公室。'}}
-    fx=s>=7?{gpa:12,aff:{grimes:6}}:pass?{gpa:6}:{gpa:-4};return{fx,r:s>=7?'grimes|全年级最高分之一。我很意外。……好的那种意外。':pass?'|考完了！你觉得自己发挥得还不错。':'|铃声响了，你还有三道题没写。'}}}]}),
+    fx=s>=7?{gpa:12,aff:{grimes:6}}:pass?{gpa:6}:{gpa:-4};if(G.flags.studyX2&&fx.gpa>0){fx.gpa*=2;toast('📈 伊森的预测表：成绩收益翻倍！')}return{fx,r:s>=7?'grimes|全年级最高分之一。我很意外。……好的那种意外。':pass?'|考完了！你觉得自己发挥得还不错。':'|铃声响了，你还有三道题没写。'}}}]}),
  '15_2':()=>G.flags.band?({mus:'party',bg:'town',place:'🎸 乐队之夜',who:'rox',lines:['|小镇的乐队之夜，台下挤满了人。「静电花园」压轴登场。','rox|紧张？……我也是。跟着鼓点走，别怕。'].concat(G.flags.grimes_punk?['|鼓手临时没来！就在这时，一个穿花衬衫的身影走上台——是格莱姆斯老师！','grimes|……1988 年以后，我就没碰过鼓了。开始吧。']:[]),
-  ch:[{t:'握紧麦克风！（节奏小游戏）',mini:'rhythm',after:s=>{if(s>=70){G.flags.show=1;return{fx:{pop:10,cha:6,aff:{rox:12,grimes:G.flags.grimes_punk?8:0}},r:'|最后一个音落下，全场尖叫着喊安可！Rox 冲过来抱住了你。'}}return{fx:{pop:3,cha:2,aff:{rox:4}},r:'rox|有几句跑调了……但下次，我们会更好。'}}}]})
+  ch:[{t:'握紧麦克风！（节奏小游戏）',mini:'rhythm',after:s=>{if(G.flags.chorus)s=Math.min(100,s+15);if(s>=70){G.flags.show=1;return{fx:{pop:10,cha:6,aff:{rox:12,grimes:G.flags.grimes_punk?8:0}},cg:G.flags.chorus?null:'band',r:'|最后一个音落下，全场尖叫着喊安可！Rox 冲过来抱住了你。'}}return{fx:{pop:3,cha:2,aff:{rox:4}},r:'rox|有几句跑调了……但下次，我们会更好。'}}}]})
   :({bg:'town',place:'🎸 乐队之夜',who:'rox',lines:['|小镇的乐队之夜。你在台下看着 Rox 弹吉他，灯光把她的紫色头发照得发亮。'],
   ch:[{t:'挤到最前排跟着蹦',fx:{pop:3,cha:2,aff:{rox:5}},r:'rox|（下台后）看到你在前排了。还不错。'},{t:'早点回家复习',fx:{gpa:3},r:'|远处传来隐约的鼓声。'}]}),
  '16_0':()=>({bg:'room',place:'📱 视频通话',lines:['|早上六点，妈妈打来视频电话。中国那边是晚上。','mom|乐乐，期中考得怎么样？别光顾着玩，我们送你出去是学习的。','mom|……不过，枫岭的秋天是不是很美？我好像在哪里见过照片。'],
   ch:[{t:'“妈，我交了很多朋友，我很好。”',fx:{cha:3},r:'mom|……那就好。妈妈只想你开心。'},{t:'“我会更努力学习的。”',fx:{gpa:3},r:'mom|嗯。也别太累。'},{t:'“你们根本不懂我在这边的生活！”',fx:{cha:-2,pop:1},r:'|妈妈沉默了很久，说了句“早点睡”，挂了电话。你有点后悔。'}]}),
- '17_0':()=>({mus:'romance',bg:'hall',place:'💌 舞会邀请周',lines:['|走廊里贴满了舞会海报：“春季舞会 · 星空之夜 · 本周五”。','|有人捧着气球邀请舞伴，有人当众被拒。空气里都是粉红色的紧张。','|💡 提示：在地图上找到想邀请的人，选择「💌 邀请当舞伴」。好感 70 以上才会答应哦。'],
+ '22_0':()=>({mus:'romance',bg:'hall',place:'💌 舞会邀请周',lines:['|走廊里贴满了舞会海报：“春季舞会 · 星空之夜 · 第 30 天晚上”。','|有人捧着气球邀请舞伴，有人当众被拒。空气里都是粉红色的紧张。','|💡 提示：在地图上找到想邀请的人，选择「💌 邀请当舞伴」。好感 70 以上才会答应哦。'],
   ch:[{t:'好，去找我的舞伴！',fx:{}}]}),
- '18_2':()=>({bg:'party',place:'🔥 泰勒家后院',who:'ty',lines:['|泰勒家后院的篝火派对，大家围在一起烤棉花糖。','ty|下周就是舞会了！每人说一个这学期最难忘的瞬间！'],
+ '18_2':()=>({bg:'party',place:'🔥 泰勒家后院',who:'ty',lines:['|泰勒家后院的篝火派对，大家围在一起烤棉花糖。','ty|学期过半了！每人说一个这学期最难忘的瞬间！'],
   ch:[{t:'“第一天被伊森科普肉饼。”',fx:{pop:3,aff:{ethan:5,ty:3}},r:'|大家笑成一团，伊森的脸红到了耳根。'},{t:'“遇见你们每一个人。”',req:{cha:45},fx:{pop:6,aff:{ty:4,maddie:4,rox:4,chloe:4,ethan:4}},r:'|篝火噼啪作响。有人带头鼓起了掌。'},{t:'烤糊了一个棉花糖，假装是故意的',fx:{pop:2,cha:1},r:'ty|这是……中式烤法？'}]}),
- '20_2':()=>promScene()
+ '30_2':()=>promScene()
 };
+Object.assign(SCHED,SCHED_ADD);
 function promScene(){
  if(G.flags.caught&&G.st.gpa<40)return {bg:'room',place:'🏠 房间',lines:['|舞会的音乐从远处传来。你因为作弊被留校察看，不能参加。'],ch:[{t:'看着窗外……',fx:{},go:()=>{G.ending='expelled';return false}}]};
  const d=G.promDate;const lines=['|星空之夜。体育馆被布置成了银河，彩灯在旋转。'];
- const wg=weekGoals(20);if(wg.goals.every(x=>x[1])&&!G.weekDone[4]){G.weekDone[4]=1;G.st.pop=Math.min(100,G.st.pop+10);lines.push('|🎯 第 4 周目标全部完成！人气 +10');}
- if(d)lines.push(`${d}|你来啦！……你今天真好看。`);else lines.push('|你一个人走进舞池。没关系，伊森说过：“舞会是属于所有人的。”');
- const ch=[{t:d?'牵起舞伴的手，走进舞池':'走进舞池，尽情跳舞',fx:{pop:3,cha:2},go:()=>{G.ending=decideEnding(false);return false}}];
+ const wg=weekGoals(30);if(wg.goals.every(x=>x[1])&&!G.weekDone[6]){G.weekDone[6]=1;G.st.pop=Math.min(100,G.st.pop+10);lines.push('|🎯 第 6 周目标全部完成！人气 +10');}
+ if(G.bag.suit){G.st.cha=Math.min(100,G.st.cha+5);G.st.pop=Math.min(100,G.st.pop+5);lines.push('|你穿上👔舞会礼服，一进门就有人吹口哨。（魅力 +5 人气 +5）')}
+ if(d){lines.push(`${d}|你来啦！……你今天真好看。`);lines.push(PROM_DATE[d])}else lines.push('|你一个人走进舞池。没关系，伊森说过：“舞会是属于所有人的。”');
+ const ch=[{t:d?'牵起舞伴的手，走进舞池':'走进舞池，尽情跳舞',fx:{pop:3,cha:2},cg:d?'prom':null,r:d?`${d}|……这是我这辈子最美的一支舞。`:'|音乐、灯光、朋友们的笑声。这一晚，你永远不会忘记。',go:()=>{G.ending=decideEnding(false);return false}}];
  if(G.notes>=3)ch.push({t:'🔑 悄悄溜去看台底下……',fx:{},go:()=>{G.ending='secret';return false}});
  return {bg:'prom',place:'✨ 春季舞会',who:d||null,lines,ch};
 }
@@ -508,22 +549,25 @@ function decideEnding(){
  const s=G.st,f=G.flags,d=G.promDate;
  if(f.caught&&s.gpa<40)return 'expelled';
  if(d&&f['rom_'+d]&&G.aff[d]>=80)return 'love_'+d;
- if(s.pop>=70&&s.cha>=55)return 'king';
- if(f.band&&f.show&&G.aff.rox>=55)return 'rockstar';
- if(f.team&&s.fit>=65&&f.win)return 'mvp';
- if(s.gpa>=80||(s.gpa>=70&&f.rec))return 'scholar';
+ if(f.president&&s.pop>=50)return 'president';
+ if(s.pop>=75&&s.cha>=60)return 'king';
+ if(f.band&&f.show&&G.aff.rox>=60)return 'rockstar';
+ if(f.team&&s.fit>=70&&f.win)return 'mvp';
+ if(s.gpa>=85||(s.gpa>=75&&f.rec))return 'scholar';
  const fr=Object.values(G.aff).filter(v=>v>=35).length;
- if(s.pop<25&&fr<=1)return 'loner';
+ if(s.pop<30&&fr<=1)return 'loner';
  return 'ordinary';
 }
 /* ========== 结局 ========== */
 function showEnding(){
+ finishType(true);clearFloats();['#scene','#mini','#cg'].forEach(s=>{const e=$(s);if(e)e.classList.remove('on')});const sp=$('#spb');if(sp)sp.className='';
+ const g=$('#game');if(g)g.classList.add('ended');
  AU.music('ending');
- const id=G.ending||decideEnding();const E=ENDINGS[id];const isNew=!META.end[id];META.end[id]=1;META.runs++;
+ const id=G.ending||decideEnding();const E=ENDINGS[id];const isNew=!META.end[id];META.end[id]=1;META.runs++;if(E.cg)META.cg[E.cg]=1;
  localStorage.removeItem('hs_save_v1');const st=G.st;save();
  const got=Object.keys(META.end).length;
  confetti();
- modal(`<div class="ending"><div class="art" style="background-image:url(assets/bg_${E.bg}.webp)">${E.who?`<img src="${por(E.who)}">`:`<div style="font-size:90px;margin-bottom:30px">${E.e}</div>`}</div>
+ modal(`<div class="ending"><div class="art${E.cg?' cgart':''}" style="background-image:url(assets/${E.cg?'cg_'+E.cg:'bg_'+E.bg}.webp)">${E.cg?'':E.who?`<img src="${por(E.who)}">`:`<div style="font-size:90px;margin-bottom:30px">${E.e}</div>`}</div>
  <div style="text-align:center"><span class="badge">${isNew?'✨ 新结局解锁':'结局'} · ${got}/${END_ORDER.length}</span></div>
  <h2 style="margin-top:8px">${E.e} ${E.t}</h2><p>${E.d}</p>
  <div class="sumrow">${Object.entries(STATS).map(([k,[n,e]])=>`<span>${e}${n} ${st[k]}</span>`).join('')}<span>💵 $${st.money}</span></div>
@@ -531,20 +575,24 @@ function showEnding(){
  $('#mgal').onclick=()=>{$('#modal').classList.remove('on');G=null;titleScreen();album('end')};
 }
 /* ========== 面板 ========== */
-document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>({goals:showGoals,people,album:()=>album('end'),menu}[b.dataset.nav])());
-function showGoals(){const g=weekGoals();modal(`<div class="em">🎯</div><h2>第 ${g.w} 周目标</h2><div class="sub">周五晚上结算 · 舞会在第 ${DAYS} 天晚上</div>${goalHtml(g)}<div class="news"><div class="t">📢 今日校园</div>${G.news}</div><button class="big blue" id="mok">知道了</button>`)}
+document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{if(b.dataset.nav=='shop'&&!G.unl.shop){AU.sfx('nope');toast('第 2 天解锁商店');return}({goals:showGoals,people,shop:()=>shop('wear'),album:()=>album('end'),menu}[b.dataset.nav])()});
+function showGoals(){const g=weekGoals();modal(`<div class="em">🎯</div><h2>第 ${g.w} 周目标</h2><div class="sub">周五晚上结算 · 舞会在第 ${DAYS} 天晚上</div>${goalHtml(g)}${G.flags.run&&G.day<=27?`<div class="news"><div class="t">🗳️ 竞选支持率 ${support()}%</div>第 27 天投票，达到 60% 当选 · 去走廊「竞选拉票」</div>`:''}<div class="news"><div class="t">📢 今日校园</div>${G.news}</div><button class="big blue" id="mok">知道了</button>`)}
 function people(){
  const h=Object.keys(NPC).map(k=>{const N=NPC[k],v=G.aff[k];if(!G.met[k])return `<div class="ppl"><div class="av q">?</div><div style="flex:1"><b>？？？</b><small>还没认识 · 在校园里逛逛吧</small></div></div>`;
-  const nx=STORY[k][G.story[k]];
+  const nx=(()=>{const i=nextStory(k,1);return i>=0?STORY[k][i]:null})();
   return `<div class="ppl"><div class="av" style="background-image:url(${por(k)});background-color:${N.c}"></div><div style="flex:1"><b>${N.n}</b><span class="stg">${stage(v,k)}</span><small>${N.bio}</small><div class="hb"><i style="width:${v}%"></i></div><small>${nx?(v>=nx.a?'❗ 新剧情：去 '+nx.loc.map(x=>LOC[x].n).join('/')+' 找TA':'下段剧情：好感 '+nx.a):'✓ 剧情全部完成'}${G.promDate==k?' · 💌 舞伴':''}</small></div></div>`}).join('');
  modal(`<h2>💗 人物关系</h2><div class="sub">好感达标后，去对应地点就会触发新剧情</div>${h}<button class="big blue" id="mok">关闭</button>`);
 }
 function album(tab){
- const t=tab||'end';
- const ends=END_ORDER.map(id=>{const E=ENDINGS[id],ok=META.end[id];return `<div class="cell${ok?'':' no'}"><span class="i">${ok?E.e:'❓'}</span>${ok?E.t:'？？？'}</div>`}).join('');
- const achs=Object.entries(ACH).map(([id,a])=>{const ok=META.ach[id];return `<div class="cell${ok?'':' no'}"><span class="i">${a[0]}</span>${a[1]}<br><small style="font-weight:600;color:#9aa0c0">${a[2]}</small></div>`}).join('');
- modal(`<h2>🏆 图鉴</h2><div class="tabs"><button class="${t=='end'?'on':''}" data-t="end">结局 ${Object.keys(META.end).length}/${END_ORDER.length}</button><button class="${t=='ach'?'on':''}" data-t="ach">成就 ${Object.keys(META.ach).length}/${Object.keys(ACH).length}</button></div><div class="grid">${t=='end'?ends:achs}</div>${t=='end'?'<div class="sub" style="margin-top:10px">不同的选择、属性和舞伴，通往不同的结局</div>':''}<button class="big blue" id="mok">关闭</button>`);
+ const t=tab||'end';let body='',note='';
+ if(t=='end')body=END_ORDER.map(id=>{const E=ENDINGS[id],ok=META.end[id];return `<div class="cell${ok?'':' no'}"><span class="i">${ok?E.e:'❓'}</span>${ok?E.t:'？？？'}</div>`}).join(''),note='不同的选择、属性和舞伴，通往不同的结局';
+ if(t=='ach')body=Object.entries(ACH).map(([id,a])=>{const ok=META.ach[id];return `<div class="cell${ok?'':' no'}"><span class="i">${a[0]}</span>${a[1]}<br><small style="font-weight:600;color:#9aa0c0">${a[2]}</small></div>`}).join('');
+ if(t=='cg')body=Object.entries(CGS).map(([id,n])=>META.cg[id]?`<button class="cgc" data-cg="${id}" style="background-image:url(assets/cg_${id}_t.webp)"><span>${n}</span></button>`:`<div class="cgc no"><b>?</b><span>？？？</span></div>`).join(''),note='特殊剧情、结局和稀有事件会解锁 CG · 跨周目永久保存';
+ if(t=='sp')body=SPECIAL.map(e=>{const ok=META.sp[e.id];return `<div class="cell${ok?'':' no'}"><span class="i">${ok?e.e:'❓'}</span>${ok?e.n:'？？？'}</div>`}).join(''),note='第 4 天起，随时可能发生突发事件';
+ const nE=Object.keys(META.end).length,nC=Object.keys(META.cg).length,nS=Object.keys(META.sp).length,nA=Object.keys(META.ach).length;
+ modal(`<h2>🏆 图鉴</h2><div class="tabs t4"><button class="${t=='end'?'on':''}" data-t="end">结局 ${nE}/${END_ORDER.length}</button><button class="${t=='cg'?'on':''}" data-t="cg">CG ${nC}/${Object.keys(CGS).length}</button><button class="${t=='sp'?'on':''}" data-t="sp">突发 ${nS}/${SPECIAL.length}</button><button class="${t=='ach'?'on':''}" data-t="ach">成就 ${nA}/${Object.keys(ACH).length}</button></div><div class="grid${t=='cg'?' g3':''}">${body}</div>${note?`<div class="sub" style="margin-top:10px">${note}</div>`:''}<button class="big blue" id="mok">关闭</button>`);
  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>album(b.dataset.t));
+ document.querySelectorAll('[data-cg]').forEach(b=>b.onclick=()=>showCG(b.dataset.cg,null,true));
 }
 function menu(){modal(`<h2>⚙️ 菜单</h2><div class="sub">游戏每一步都会自动保存</div><button class="big alt" id="mhow" style="margin-top:16px">怎么玩？</button><button class="big alt" id="mtitle" style="margin-top:10px">回到标题</button><button class="big" id="mok" style="margin-top:10px">继续游戏</button>`);
  $('#mhow').onclick=()=>{$('#modal').classList.remove('on');tutorial()};$('#mtitle').onclick=()=>{$('#modal').classList.remove('on');titleScreen()}}
@@ -552,14 +600,15 @@ function tutorial(next){modal(`<div class="em">👆</div><h2>10 秒上手</h2>
  <div class="goal"><span class="ck">1</span>点地图上的地点</div>
  <div class="goal"><span class="ck">2</span>选一件事做，或找人聊天</div>
  <div class="goal"><span class="ck">3</span>每天 3 次行动：上午 / 下午 / 晚上</div>
- <p style="text-align:center">✨ 是今日热点，收获翻倍<br>头像上的 <b style="color:#ff5a7a">!</b> 是新剧情<br>第 20 天晚上的舞会，决定你的结局</p>
+ <p style="text-align:center">✨ 是今日热点，收获翻倍<br>头像上的 <b style="color:#ff5a7a">!</b> 是新剧情<br>第 ${DAYS} 天晚上的舞会，决定你的结局</p>
  <button class="big" id="mok">开始吧！</button>`,next)}
 /* ========== 小游戏 ========== */
 function runMini(type,cb){
- AU.music({throw:'sport',quiz:'study',quiz2:'tense',rhythm:'party'}[type]);
- const bg={throw:'field',quiz:'class',quiz2:'class',rhythm:G.day>=15?'town':'field'}[type];
+ if(window.__fast){const sc={throw:5,quiz:6,quiz2:8,rhythm:95,burger:5,debate:4}[type]||5;setTimeout(()=>cb(sc),80);return}
+ AU.music({throw:'sport',quiz:'study',quiz2:'tense',rhythm:'party',burger:'job',debate:'tense'}[type]);
+ const bg={throw:'field',quiz:'class',quiz2:'class',rhythm:G.day>=15?'town':'field',burger:'town',debate:'hall'}[type];
  const el=$('#mini');el.style.backgroundImage=`url(assets/bg_${bg}.webp)`;show('mini');
- ({throw:miniThrow,quiz:()=>miniQuiz(QUIZ_EASY,6,4000,cb),quiz2:()=>miniQuiz(QUIZ_HARD,8,5000,cb),rhythm:miniRhythm}[type])(cb);
+ ({throw:miniThrow,quiz:()=>miniQuiz(QUIZ_EASY,6,4000,cb),quiz2:()=>miniQuiz(QUIZ_HARD,8,5000,cb),rhythm:miniRhythm,burger:miniBurger,debate:miniDebate}[type])(cb);
 }
 function miniIntro(title,hint,go){const m=$('#minin');m.innerHTML=`<h2 style="margin-top:30%">${title}</h2><div class="hint">${hint}</div><div class="score" id="cd" style="font-size:64px;margin-top:30px">3</div>`;let n=3;AU.sfx('tick');const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);AU.sfx('good');go()}else{$('#cd').textContent=n;AU.sfx('tick')}},650)}
 function miniDone(txt,score,cb){AU.sfx('win');const m=$('#minin');const j=document.createElement('div');j.className='judge';j.style.top='35%';j.innerHTML=txt;m.appendChild(j);setTimeout(()=>cb(score),1400)}
@@ -619,13 +668,14 @@ function miniRhythm(cb){
 }
 /* ========== 标题 ========== */
 function titleScreen(){
+ const g=$('#game');if(g)g.classList.remove('ended');
  AU.music('map');show('title');const sv=load('hs_save_v1');const b=$('#tbtns');
- b.innerHTML=(sv?`<button class="big" id="bcont">继续 · 第 ${sv.day} 天</button><button class="big alt" id="bnew">重新开始</button>`:`<button class="big" id="bnew">开始新学期</button>`)+`<button class="big alt" id="balb" style="padding:12px;font-size:16px">🏆 结局图鉴 ${Object.keys(META.end).length}/${END_ORDER.length}</button>`;
+ b.innerHTML=(sv?`<button class="big" id="bcont">继续 · 第 ${sv.day} 天</button><button class="big alt" id="bnew">重新开始</button>`:`<button class="big" id="bnew">开始新学期</button>`)+`<button class="big alt" id="balb" style="padding:12px;font-size:16px">🏆 图鉴 · 结局 ${Object.keys(META.end).length}/${END_ORDER.length} · CG ${Object.keys(META.cg).length}/${Object.keys(CGS).length}</button>`;
  if(sv)$('#bcont').onclick=()=>{G=sv;startGame()};
  $('#bnew').onclick=()=>{if(sv&&!confirm('确定放弃当前进度，重新开始吗？'))return;newGame();startGame()};
  $('#balb').onclick=()=>album('end');
 }
-function startGame(){G.talkSeen=G.talkSeen||{};G.randSeen=G.randSeen||{};G.talked=G.talked||{};show('game');hud();if(G.ending){showEnding();return}if(!triggerScheduled())renderMap()}
+function startGame(){G.talkSeen=G.talkSeen||{};G.randSeen=G.randSeen||{};G.talked=G.talked||{};migrate();show('game');hud();if(G.ending){showEnding();return}if(!triggerScheduled())renderMap()}
 // 舞会场景结束后进入结局
 const _adv=advanceAfterSched;
 advanceAfterSched=function(){if(G.day==DAYS&&G.slot==2){if(!G.ending)G.ending=decideEnding();save();setTimeout(showEnding,900);return}_adv()};
@@ -639,3 +689,150 @@ $('#bsfx').onclick=()=>{AU.setSfx(!AU.set.sfx);sndUI();if(AU.set.sfx)setTimeout(
 sndUI();
 window.addEventListener('contextmenu',e=>e.preventDefault());
 titleScreen();
+/* ========== v3：存档迁移 ========== */
+function migrate(){
+ G.unl=G.unl||{};G.bag=G.bag||{};G.outfit=G.outfit||'';G.gifted=G.gifted||{};G.comp=G.comp||{};G.spDay=G.spDay||{};G.votes=G.votes||0;G.extra=G.extra||0;G.know=G.know||{};
+ G.sDone=G.sDone||{};
+ if(!G.v3){
+  if(G.unlock>=1||G.day>5)G.unl.w1=1;if(G.unlock>=2||G.day>=3)G.unl.town=1;if(G.day>=2)G.unl.shop=1;
+  for(const k in STORY){const c=G.story[k]||0,done={};let seen=0;
+   STORY[k].forEach((s,i)=>{if(s.orig){if(seen<c)done[i]=1;seen++}});
+   G.sDone[k]=done;G.story[k]=nextStory(k,1)+1||STORY[k].length}
+  G.v3=1}
+ if(!G.sDone._ok){for(const k in STORY){if(G.sDone[k]&&!Array.isArray(G.sDone[k]))continue;
+   const n=G.story[k]||0,done={};for(let i=0;i<n;i++)done[i]=1;G.sDone[k]=done}
+  G.sDone._ok=1;save()}
+}
+/* ========== v3：竞选 ========== */
+function support(){return Math.min(99,Math.round((G.votes||0)+G.st.pop*.45+Object.keys(NPC).filter(k=>G.aff[k]>=60).length*4))}
+/* ========== v3：好友同行 ========== */
+function compOk(act,k){if(!COMP[act][k]||!G.met[k])return false;if(act=='band'&&k=='rox'&&!G.flags.band)return false;if(act=='game'&&k=='ty'&&!G.flags.team)return false;return true}
+function compBonus(c){const o=[];const f=fxStr(c.fx);if(f)o.push(f);const sp={studyX2:'期中收益×2',studyG:'期中 +2 题',studyP:'期中 +1 题',chorus:'合唱 · 节奏 +15',tyBoost:'传球 +1'}[c.set];if(sp)o.push(sp);if(c.cg)o.push('✨特殊CG');return o.join(' · ')}
+function withCompanion(act,ev){
+ const go=()=>scene(ev,advanceAfterSched);
+ const met=Object.keys(NPC).filter(k=>compOk(act,k));const el=met.filter(k=>G.aff[k]>=60);
+ if(!el.length){if(!META.compHint&&met.length){META.compHint=1;save();setTimeout(()=>toast('💡 好感 60 以上的好友，可以邀请一起参加活动'),600)}go();return}
+ const first=!META.compTut;
+ const others=met.filter(k=>G.aff[k]<60).slice(0,3);
+ const row=k=>{const ok=G.aff[k]>=60,N=NPC[k],c=COMP[act][k];return `<button class="ppl pk${ok?'':' dis'}" data-c="${ok?k:''}"><div class="av" style="background-image:url(${por(k)});background-color:${N.c}"></div><div style="flex:1"><b>${N.n}</b><span class="stg">${stage(G.aff[k],k)}</span><small>${ok?'<span class="bon">'+compBonus(c)+'</span>':'好感 60 后可邀请（现在 '+G.aff[k]+'）'}</small></div></button>`};
+ BUSY=true;setTimeout(()=>{AU.sfx('great');
+ modal(`<div class="em">🤝</div><h2>带谁去${ACT_NAME[act]}？</h2><div class="sub">${first?'✨ 新玩法：好感 60+ 的好友可以邀请同行<br>':''}不同的人，不同的剧情和加成</div>${el.concat(others).map(row).join('')}<button class="big alt" id="csolo">一个人去</button>`);
+ $('#csolo').onclick=()=>{$('#modal').classList.remove('on');go()};
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k=b.dataset.c;if(!k){AU.sfx('nope');toast('好感还不够 60');return}
+  $('#modal').classList.remove('on');META.compTut=1;G.comp[act]=k;ach('buddy');save();const c=COMP[act][k];
+  scene({bg:ev.bg,place:ev.place,who:k,mus:ev.mus,lines:c.lines,ch:[{t:ACT_GO[act],fx:c.fx,set:c.set,cg:c.cg}]},go)});
+ },700);
+}
+/* ========== v3：礼物 ========== */
+function giftPick(k,l){
+ const gs=Object.keys(G.bag).filter(i=>G.bag[i]>0&&ITEMS[i]&&ITEMS[i].cat=='gift');const N=NPC[k];
+ modal(`<div class="em">🎁</div><h2>送什么给${N.n.split(' ')[0]}？</h2><div class="sub">每个人都有最爱和讨厌的礼物</div><div class="shop">${gs.map(i=>{const it=ITEMS[i];const kn=G.know[k]==i||META.know&&META.know[k]==i;return `<div class="it"><span class="ie">${it.e}</span><div class="tx"><b>${it.n} ×${G.bag[i]}</b><small>${kn?'<span class="lv">❤️ TA的最爱</span>':it.d}</small></div><button class="buy alt" data-g="${i}">送出</button></div>`}).join('')}</div><button class="big blue" id="mok">先不送了</button>`);
+ document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{$('#modal').classList.remove('on');giveGift(k,b.dataset.g,l)});
+}
+function giveGift(k,i,l){
+ G.bag[i]--;if(G.bag[i]<=0)delete G.bag[i];G.gifted[k]=G.day;G.flags.gave=1;
+ const P=GIFT_PREF[k],it=ITEMS[i];const love=P.love==i,hate=P.hate==i,like=P.like.includes(i);
+ const v=love?15:like?7:hate?-6:3;
+ if(love){G.know[k]=i;META.know=META.know||{};META.know[k]=i;ach('gift')}
+ const lines=[`me|这个送给你！${it.e}`,`${k}|${GIFT_LINE[k][love?0:hate?2:1]}`];
+ if(love)lines.push(`|💡 你发现了：${NPC[k].n.split(' ')[0]}最爱 ${it.e}${it.n}！`);
+ scene({bg:LOC[l].bg,loc:l,who:k,mus:love?'romance':undefined,lines,ch:[{t:love?'“你喜欢就好！”':hate?'“下次我挑点别的……”':'“不客气！”',fx:{aff:{[k]:v}}}]},()=>renderMap());
+}
+/* ========== v3：商店 & 背包 ========== */
+const SHOP_TABS=[['wear','👕 服装'],['gift','🎁 礼物'],['item','🎒 道具'],['bag','📦 背包']];
+function lovedBy(i){const m=Object.assign({},META.know||{},G.know);return Object.keys(m).filter(k=>m[k]==i).map(k=>NPC[k].n.split(' ')[0])}
+function shop(tab){
+ const t=tab||'wear';const card=$('#modal .card');const keep=card&&$('#modal').classList.contains('on')&&card.dataset.shop==t?card.scrollTop:0;
+ let rows='';
+ const ids=Object.keys(ITEMS).filter(i=>{const c=ITEMS[i].cat;return t=='wear'?c=='wear':t=='gift'?c=='gift':t=='item'?(c=='use'||c=='key'):G.bag[i]>0});
+ rows=ids.map(i=>{const it=ITEMS[i],n=G.bag[i]||0,uniq=it.cat=='wear'||it.cat=='key';let btn;
+  if(t=='bag'){btn=(it.cat=='wear'||it.wear)?(G.outfit==i?'<button class="buy off">已穿上</button>':`<button class="buy alt" data-wear="${i}">换上</button>`):it.cat=='use'?`<button class="buy alt" data-use="${i}">使用</button>`:it.cat=='gift'?'<button class="buy off">去送人</button>':'<button class="buy off">已生效</button>'}
+  else if(uniq&&n){btn=(it.cat=='wear'||it.wear)?(G.outfit==i?'<button class="buy off">已穿上</button>':`<button class="buy alt" data-wear="${i}">换上</button>`):'<button class="buy off">已拥有</button>'}
+  else btn=`<button class="buy${G.st.money<it.p?' poor':''}" data-buy="${i}">$${it.p}</button>`;
+  const lv=lovedBy(i);const fx=it.fx?(t=='bag'?'':'购买时 '+fxStr(it.fx)+' · '):'';
+  return `<div class="it"><span class="ie">${it.e}</span><div class="tx"><b>${it.n}${n&&!uniq?` <small style="display:inline;color:#3d7bff">×${n}</small>`:''}</b><small>${fx}${it.d}${lv.length?` <span class="lv">❤️ ${lv.join('、')}的最爱</span>`:''}</small></div>${btn}</div>`}).join('');
+ if(!rows)rows='<div class="sub" style="padding:30px 0">背包空空的～去商店逛逛吧</div>';
+ modal(`<h2>🛍️ 小镇商店</h2><div class="wallet"><span>💵 $${G.st.money}</span></div><div class="tabs t4">${SHOP_TABS.map(([k,n])=>`<button class="${t==k?'on':''}" data-st="${k}">${n}</button>`).join('')}</div><div class="shop">${rows}</div>${t=='gift'?'<div class="sub" style="margin-top:8px">💡 在地图上找到朋友，选「🎁 送礼物」</div>':''}<button class="big blue" id="mok">关闭</button>`,()=>{hud()});
+ const c2=$('#modal .card');c2.dataset.shop=t;c2.style.animation=keep?'none':'';c2.scrollTop=keep;
+ document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>shop(b.dataset.st));
+ document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy,t));
+ document.querySelectorAll('[data-wear]').forEach(b=>b.onclick=()=>{wear(b.dataset.wear);shop(t)});
+ document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{useItem(b.dataset.use);shop(t)});
+}
+function buy(i,t){
+ const it=ITEMS[i];if(G.st.money<it.p){AU.sfx('nope');AU.vib([30,30]);toast('钱不够～去打工赚点吧！');return}
+ G.st.money-=it.p;G.bag[i]=(G.bag[i]||0)+1;G.flags.bought=1;AU.sfx('buy');AU.vib([10,20,10]);toast(`${it.e} ${it.n} 已放进背包 · -$${it.p}`);ach('shopper');
+ if(it.fx){const f=floats;floats=()=>{};try{apply(it.fx)}finally{floats=f}}
+ if(it.cat=='wear'||it.wear)G.outfit=i;
+ if(i=='guitar'&&!G.flags.band&&G.flags.needGuitar){G.flags.band=1;setTimeout(()=>toast('🎸 Rox：“吉他到手了？车库见。”你加入了乐队！'),900)}
+ if(i=='bike'){G.unl.bike=1;setTimeout(()=>toast('🚲 解锁新地点：枫叶湖（地图最下方）！'),900)}
+ save();hud();if(!SC)renderMapQuiet();shop(t);
+}
+function renderMapQuiet(){if($('#game').classList.contains('on')&&!$('#scene').classList.contains('on')){const m=AU.music;AU.music=()=>{};try{renderMap()}finally{AU.music=m}}}
+function wear(i){G.outfit=i;AU.sfx('sparkle');hud();save();toast(`换上了 ${ITEMS[i].e} ${ITEMS[i].n}`)}
+function useItem(i){
+ if(i=='energy'){if(G.usedE==G.day){AU.sfx('nope');toast('今天已经喝过一瓶了');return}G.usedE=G.day;G.extra=(G.extra||0)+1;AU.sfx('great');toast('⚡ 精力充沛！这个时段可以多行动一次')}
+ else if(i=='notes')apply({gpa:6});else if(i=='mask')apply({cha:4});
+ G.bag[i]--;if(G.bag[i]<=0)delete G.bag[i];save();
+}
+/* ========== v3：CG ========== */
+function showCG(id,cb,view){
+ const o=$('#cg');const isNew=!META.cg[id];META.cg[id]=1;save();
+ o.innerHTML=`<img src="assets/cg_${id}.webp" alt=""><div class="spk"></div><div class="cgcap"><span class="badge">${view?'🖼️ CG 回忆':isNew?'✨ 新 CG 解锁':'🖼️ CG'}</span><b>${CGS[id]}</b><small>轻触屏幕继续</small></div>`;
+ o.classList.add('on');AU.sfx('sparkle');AU.vib([10,30,10]);
+ let ok=false;setTimeout(()=>{ok=true},700);
+ o.onclick=()=>{if(!ok)return;o.classList.remove('on');o.onclick=null;if(G)checkAch();cb&&cb()};
+}
+/* ========== v3：突发事件 ========== */
+function trySpecial(l,a,hot){
+ if(!G||G.day<4||G.spDay[G.day]||a.shop)return false;
+ const force=window.__forceSp;
+ if(!force){const must=G.day>=8&&!G.spAny;const p=!G.spAny?0.45:0.18;if(!must&&Math.random()>=p)return false}
+ let pool=SPECIAL.filter(e=>force?e.id==force:e.cond(l));if(!pool.length)return false;
+ G.spSeen=G.spSeen||{};let cand=pool.filter(e=>!G.spSeen[e.id]);if(!cand.length)cand=pool;
+ let tot=cand.reduce((t,e)=>t+e.w,0),r=Math.random()*tot,e=cand[0];for(const x of cand){r-=x.w;if(r<0){e=x;break}}
+ G.spDay[G.day]=1;G.spSeen[e.id]=1;G.spAny=1;const isNew=!META.sp[e.id];META.sp[e.id]=1;save();
+ spBanner(e,isNew,()=>{const ev=e.ev(l);ev.place=e.e+' 突发 · '+e.n;if(!ev.mus&&e.kind=='alarm')ev.mus='tense';scene(ev,advance)});
+ return true;
+}
+function spBanner(e,isNew,cb){
+ BUSY=true;const o=$('#spb');o.className='';void o.offsetWidth;o.className='on '+e.kind;
+ o.innerHTML=`<div class="rays"></div><div class="sp-in"><div class="sp-t">⚡ 突发事件</div><div class="sp-e">${e.e}</div><div class="sp-n">${e.n}</div>${isNew?'<div class="sp-new">✨ 图鉴新增</div>':''}</div>`;
+ AU.sfx(e.kind=='alarm'?'alarm':'sparkle');AU.vib(e.kind=='alarm'?[60,40,60,40,60]:[20,30,20]);
+ let done=false;const fin=()=>{if(done)return;done=true;o.className='';o.onclick=null;BUSY=false;cb()};
+ setTimeout(fin,1700);setTimeout(()=>{o.onclick=fin},600);
+}
+/* ========== v3：小游戏 ========== */
+function miniBurger(cb){
+ miniIntro('🍔 快餐店打工','照着订单从左到右点食材 · 15 秒',()=>{
+  const ING=['🥬','🍅','🧀','🥩','🧅','🥓'];const m=$('#minin');
+  m.innerHTML=`<h2>🍔 快餐店打工</h2><div class="score" id="sc">已出餐 0 份 · $8</div><div class="tbar"><i id="tm"></i></div><div class="order"><small>📋 当前订单（从左到右）</small><div id="ord"></div></div><div class="plate" id="plate"></div><div class="ings">${ING.map((x,i)=>`<button data-i="${i}">${x}</button>`).join('')}</div>`;
+  let made=0,ord=[],pos=0,run=true;const DUR=15000,st=performance.now();
+  function draw(){const o=$('#ord');o.innerHTML='🍞'+ord.map((x,i)=>`<span class="${i<pos?'ok':i==pos?'cur':''}">${ING[x]}</span>`).join('')+'🍞';o.dataset.next=ord[pos];
+   $('#plate').innerHTML='<span>🍞</span>'+ord.slice(0,pos).map(x=>`<span>${ING[x]}</span>`).join('')}
+  function newOrd(){const n=Math.min(6,3+Math.floor(made/2));ord=[];for(let i=0;i<n;i++)ord.push(Math.floor(Math.random()*6));pos=0;draw()}
+  newOrd();
+  function loop(){if(!run)return;const p=1-(performance.now()-st)/DUR;$('#tm').style.width=Math.max(0,p*100)+'%';if(p<=0){run=false;miniDone(made>=4?`🎉 出餐 ${made} 份！`:`出餐 ${made} 份`,made,cb);return}requestAnimationFrame(loop)}
+  requestAnimationFrame(loop);
+  m.querySelectorAll('[data-i]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();if(!run)return;const i=+b.dataset.i;
+   if(i==ord[pos]){pos++;AU.sfx('hit');AU.vib(8);if(pos>=ord.length){made++;AU.sfx('coin');AU.vib([12]);const j=document.createElement('div');j.className='judge';j.textContent='+$6 出餐！';m.appendChild(j);setTimeout(()=>j.remove(),500);$('#sc').textContent=`已出餐 ${made} 份 · $${8+made*6}`;newOrd()}else draw()}
+   else{AU.sfx('bad');AU.vib([30,30]);pos=0;draw();const pl=$('#plate');pl.classList.remove('shk');void pl.offsetWidth;pl.classList.add('shk')}});
+ });
+}
+function miniDebate(cb){
+ miniIntro('🎤 竞选辩论','🧾事实 克 吹牛 · 😄幽默 克 攻击 · 📋方案 克 空话',()=>{
+  const C={boast:['🧾','摆事实'],attack:['😄','幽默化解'],empty:['📋','给出方案']};const TAG={boast:'💨 吹牛',attack:'👊 人身攻击',empty:'🫧 空话'};
+  const qs=[...BRAD_LINES].sort(()=>Math.random()-.5).slice(0,5);let i=0,sc=0;const m=$('#minin');const MS=5000;
+  function q(){if(i>=5){miniDone(sc>=4?`🎉 ${sc}/5 回合胜！`:`${sc}/5 回合胜`,sc,cb);return}
+   const [t,ty]=qs[i];
+   m.innerHTML=`<h2>🎤 第 ${i+1}/5 回合</h2><div class="score">胜 ${sc}</div><div class="tbar"><i id="tm"></i></div><div class="qcard"><div class="q">😤 布拉德：“${t}”<br><span class="btag">${TAG[ty]}</span></div><div class="ops d3">${['boast','attack','empty'].map(k=>`<button data-k="${k}">${C[k][0]} ${C[k][1]}</button>`).join('')}</div></div><div class="legend">🧾 克 吹牛 · 😄 克 攻击 · 📋 克 空话</div>`;
+   const start=performance.now();let done=false,timer;
+   const tick=()=>{if(done)return;const p=1-(performance.now()-start)/MS;const tm=$('#tm');if(tm)tm.style.width=Math.max(0,p*100)+'%';if(p<=0){ans(null);return}timer=requestAnimationFrame(tick)};timer=requestAnimationFrame(tick);
+   function ans(k){if(done)return;done=true;cancelAnimationFrame(timer);const ok=k==ty;if(ok)sc++;
+    m.querySelectorAll('[data-k]').forEach(b=>{if(b.dataset.k==ty)b.classList.add('ok');else if(b.dataset.k==k)b.classList.add('bad')});
+    AU.sfx(ok?'great':'bad');AU.vib(ok?[12]:[30,40]);const j=document.createElement('div');j.className='judge';j.textContent=ok?'漂亮反击！':k?'被反驳了…':'超时！';m.appendChild(j);i++;setTimeout(q,800)}
+   m.querySelectorAll('[data-k]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();ans(b.dataset.k)});
+  }
+  q();
+ });
+}
