@@ -80,23 +80,21 @@ function changeTrust(k, amount) {
 }
 
 function dayName(day) {
-  return G.mode==='weekend'?['周五','周六','周日'][day-1]:`第 ${day} 天`;
+  return G.mode!=='campaign'?['周五','周六','周日'][day-1]:`第 ${day} 天`;
 }
 
 function phaseNumber(day=G.day, slot=G.slot) {return (day-1)*SLOTS.length+slot}
 function phaseLabel(day, slot) {return `${dayName(day)} ${SLOTS[slot]}`}
-function lastDay() {return G.mode==='weekend'?3:DAYS}
-function rumorDay() {return G.mode==='weekend'?1:4}
-function showDay() {return G.mode==='weekend'?2:6}
+function lastDay() {return G.mode!=='campaign'?3:DAYS}
+function rumorDay() {return 4}
+function showDay() {return 6}
 
 function receivePhaseMessages() {
   const s=socialState(), phase=phaseNumber();
   if(s.arrivals[phase]) return;
   s.arrivals[phase]=1;
-  if(G.mode==='weekend'&&phase===0) {
-    addMessage('rox','今天放学后我想去旧唱片店，你想来就定个时间。');
-    addMessage('ethan','我周末要给饺子一号换底盘。你要是有空，约我出来透口气吧。');
-  }
+  if(isFreeWeekend()){receiveFreeMessages();return;}
+  if(G.mode==='weekend'){receiveWeekendMessages();return;}
   if(G.day===rumorDay()&&G.slot===1) {
     G.met.nora=1;
     addMessage('classGroup','布拉德：视频里 Rox 把吉他摔了就走。周末演出是不是不用来了？');
@@ -171,7 +169,9 @@ function bookPlan(k, place, day, slot, date) {
   if(k==='grimes') return '可以到校园里找老师。';
   const availableToday=day===G.day&&slot===G.slot?pointsLeft():ACTIONS_PER_SLOT;
   const old=activePlan(k);
-  const clashes=pendingPlans().filter(p=>p!==old&&p.day===day&&p.slot===slot).length;
+  const group=plannedGroup(day,slot);
+  if(group?.guests.includes(k))return '那时你们已经约了聚会。换个时间吧。';
+  const clashes=pendingPlans().filter(p=>p!==old&&p.day===day&&p.slot===slot).length+Number(!!group);
   if(clashes>=availableToday) return '这个时段没有空余的行动点，换个时间吧。';
   if(date&&(!ROM.includes(k)||G.aff[k]<25)) return '先多相处一段时间，对方才会接受约会。';
   const s=socialState();
@@ -221,12 +221,15 @@ function showPhone(tab='inbox', k) {
   if(tab==='chat') {
     const thread=s.threads[k]||[];
     s.read[k]=thread.length;
+    const offer=freeOffer(k);
+    const incoming=offer&&!activePlan(k)?`<button id="acceptFreeOffer">答应一起去 · ${phaseLabel(offer.day,offer.slot)}</button>`:'';
     const buttons=k==='classGroup'?s.rumor==='unanswered'?`<div class="group-actions"><button data-rumor="listen">先私聊 Rox</button><button data-rumor="verify">问诺拉要原片</button><button data-rumor="post">现在在群里澄清</button></div>`:''
-      :`<div class="chat-actions">${s.touched[k]===G.day?'':`<button id="phChat">${CHAT_TOPICS[k][0]}</button>`}${k==='grimes'?'':`<button id="phPlan">${activePlan(k)?'修改约见时间':'约见面'}</button>`}</div>`;
+      :`<div class="chat-actions">${incoming}${s.touched[k]===G.day?'':`<button id="phChat">${CHAT_TOPICS[k][0]}</button>`}${k==='grimes'?'':`<button id="phPlan">${activePlan(k)?'修改约见时间':'约见面'}</button>`}</div>`;
     body.innerHTML=`<div class="chat-thread">${thread.map(m=>`<div class="bubble${m.own?' out':''}">${esc(m.text)}</div>`).join('')||'<p class="phone-empty">发条消息，看看对方在做什么。</p>'}</div>${buttons}`;
     const chat=$('#phChat'), plan=$('#phPlan');
     if(chat) chat.onclick=()=>checkIn(k);
     if(plan) plan.onclick=()=>showPhone('plan',k);
+    if(incoming)$('#acceptFreeOffer').onclick=()=>acceptFreeOffer(k);
     body.querySelectorAll('[data-rumor]').forEach(b=>b.onclick=()=>answerRumor(b.dataset.rumor));
     body.scrollTop=body.scrollHeight;
   } else if(tab==='plan') {
@@ -255,7 +258,11 @@ function showPhone(tab='inbox', k) {
     }
   } else if(tab==='calendar') {
     const plans=pendingPlans().sort((a,b)=>phaseNumber(a.day,a.slot)-phaseNumber(b.day,b.slot));
-    body.innerHTML=`<p class="phone-section">约见</p>${plans.map(plan=>`<article class="plan-row"><div><strong>${shortName(plan.k)} · ${OUTINGS[plan.place].name}</strong><small>${phaseLabel(plan.day,plan.slot)} · 1 行动点</small></div><div class="plan-buttons">${duePlans().includes(plan)?`<button data-go-plan="${plan.id}">赴约</button>`:''}<button data-change-plan="${plan.k}">改约</button><button data-cancel-plan="${plan.id}">取消</button></div></article>`).join('')||'<p class="phone-empty">还没有约好的见面。</p>'}<p class="phone-section">活动</p>${calendarHtml()}`;
+    const group=isFreeWeekend()?freeState().group:null;
+    const gathering=group?`<article class="plan-row"><div><strong>${GROUP_VENUES[group.venue].label}聚会</strong><small>${phaseLabel(group.day,group.slot)} · ${group.guests.map(shortName).join('、')}</small></div><div class="plan-buttons">${plannedGroup()?'<button id="groupFromCalendar">赴约</button>':''}<button id="editGroupCalendar">改约</button></div></article>`:'';
+    body.innerHTML=`<p class="phone-section">约见</p>${gathering}${plans.map(plan=>`<article class="plan-row"><div><strong>${shortName(plan.k)} · ${OUTINGS[plan.place].name}</strong><small>${phaseLabel(plan.day,plan.slot)} · 1 行动点</small></div><div class="plan-buttons">${duePlans().includes(plan)?`<button data-go-plan="${plan.id}">赴约</button>`:''}<button data-change-plan="${plan.k}">改约</button><button data-cancel-plan="${plan.id}">取消</button></div></article>`).join('')||(!group?'<p class="phone-empty">还没有约好的见面。</p>':'')}<p class="phone-section">活动</p>${calendarHtml()}`;
+    if(group)$('#editGroupCalendar').onclick=openGroupPlanner;
+    if(plannedGroup())$('#groupFromCalendar').onclick=openGroupMeetup;
     body.querySelectorAll('[data-go-plan]').forEach(b=>b.onclick=()=>attendPlan(+b.dataset.goPlan));
     body.querySelectorAll('[data-change-plan]').forEach(b=>b.onclick=()=>showPhone('plan',b.dataset.changePlan));
     body.querySelectorAll('[data-cancel-plan]').forEach(b=>b.onclick=()=>cancelPlan(plans.find(p=>p.id===+b.dataset.cancelPlan)));
@@ -308,7 +315,7 @@ function attendPlan(id) {
   });
 }
 
-function townShowAvailable() {return G.day===showDay()&&G.slot===2&&!G.done.townShow}
+function townShowAvailable() {return G.mode==='campaign'&&G.day===showDay()&&G.slot===2&&!G.done.townShow}
 
 function joinTownShow() {
   if(!townShowAvailable()||!beginAction()) return;
@@ -342,13 +349,14 @@ const YEARBOOK = {
 
 function yearbookHtml() {
   const s=socialState();
-  const flags=G.flags;
+  const flags=G.flags, weekend=G.weekendStory;
   const milestones={ty:flags.rom_ty||flags.team&&flags.win, maddie:flags.rom_maddie, ethan:flags.rom_ethan||flags.rec&&G.aff.ethan>=65, rox:flags.roxDuet||flags.band&&flags.show, chloe:flags.rom_chloe, grimes:flags.rec, nora:flags.noraFeature, sam:flags.samShow};
   const entries=Object.keys(NPC).filter(k=>G.met[k]||G.aff[k]>0);
   return entries.length?`<details class="yearbook" open><summary>交换生纪念册</summary>${entries.map(k=>{
     const visit=s.visits[k], trust=s.trust[k]||0;
     const friend=G.aff[k]>=35||visit||k==='nora'&&flags.noraPortraits||k==='sam'&&flags.samDemo;
-    const relationship=k==='grimes'?'师生':flags['rom_'+k]?'恋人':trust<0?'渐行渐远':visit?.dates?'约过会':friend?'朋友':'认识的人';
+    const planned=k==='rox'?weekend?.roxClose:k==='ethan'?weekend?.ethanClose:null;
+    const relationship=k==='grimes'?'师生':flags['rom_'+k]?'恋人':planned==='date'?'约好下次见':trust<0?'渐行渐远':visit?.dates?'约过会':planned==='friend'||friend?'朋友':'认识的人';
     return `<article><img src="${por(k)}" alt=""><div><strong>${shortName(k)} <small>${relationship}</small></strong><p>${YEARBOOK[k][milestones[k]?0:friend&&trust>=0?1:2]}</p></div></article>`;
   }).join('')}</details>`:'';
 }

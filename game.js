@@ -6,7 +6,7 @@ const SLOTS=['上午','下午','晚上'];
 const WD=['周一','周二','周三','周四','周五'];
 const DAYS=30;
 const ACTIONS_PER_SLOT=2;
-const CAMPAIGN_SAVE='hs_save_v1', WEEKEND_SAVE='hs_weekend_v1';
+const CAMPAIGN_SAVE='hs_save_v1', WEEKEND_SAVE='hs_weekend_v2', FREE_SAVE='hs_free_weekend_v1';
 const NPC={
  ty:{n:'泰勒 Ty',full:'泰勒·布鲁克斯',bio:'高二 · 橄榄球队最年轻的队长',c:'#a9dcf7',like:['field','gym','cafe','parking'],eve:['gym','field','town']},
  maddie:{n:'麦迪 Maddie',full:'麦迪·黑尔',bio:'高二 · 拉拉队长，完美主义者',c:'#f6b8c8',like:['field','cafe','hall','gym'],eve:['gym','town']},
@@ -243,19 +243,37 @@ const ACH={
 };
 /* ========== 状态 ========== */
 let G=null,ACTING=false,district='校园';
+const sessionStorageBackup=new Map(Object.entries(window.MAPLE_NATIVE_SAVE||{}));
 let META=load('hs_meta_v1')||{end:{},ach:{},runs:0};META.cg=META.cg||{};META.sp=META.sp||{};
-function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function load(k){
+ let cached=sessionStorageBackup.get(k);
+ if(cached===undefined){try{cached=localStorage.getItem(k);}catch{}}
+ try{return cached?JSON.parse(cached):null;}catch{return null;}
+}
+function writeGameStorage(k,value){
+ const serialized=JSON.stringify(value);
+ sessionStorageBackup.set(k,serialized);
+ try{localStorage.setItem(k,serialized);}catch{}
+}
+window.readMapleSave=()=>Object.fromEntries(sessionStorageBackup);
+function gameSaveKey(mode){
+ return mode==='free'?FREE_SAVE:mode==='weekend'?WEEKEND_SAVE:CAMPAIGN_SAVE;
+}
 function save(){
  if(ACTING)return;
- if(G)localStorage.setItem(G.mode==='weekend'?WEEKEND_SAVE:CAMPAIGN_SAVE,JSON.stringify(G));
- localStorage.setItem('hs_meta_v1',JSON.stringify(META));
+ if(G)writeGameStorage(gameSaveKey(G.mode),G);
+ writeGameStorage('hs_meta_v1',META);
 }
 function newGame(mode='campaign'){
  const aff={},story={};for(const k in NPC){aff[k]=0;story[k]=0}
  G={mode,day:1,slot:0,ap:ACTIONS_PER_SLOT,st:{pop:10,gpa:25,cha:15,fit:15,money:40},aff,story,met:{},flags:{},notes:0,unlock:0,hot:null,news:'',npcAt:{},dayLog:{},weekDone:{},promDate:null,done:{},seed:Math.floor(Math.random()*1e9),talked:{},v3:1,unl:{},bag:{},outfit:'',gifted:{},comp:{},spDay:{},votes:0,extra:0,know:{}};
- if(mode==='weekend'){
+ if(mode!=='campaign'){
   G.unl={town:1,shop:1,w1:1,bike:1};
   G.met={rox:1,ethan:1};G.aff.rox=32;G.aff.ethan=28;
+   if(mode==='free'){
+    G.met={...G.met,ty:1,maddie:1,chloe:1};
+    G.aff={...G.aff,ty:23,maddie:26,chloe:22};
+   }
  }
  rollDay();receivePhaseMessages();save();
 }
@@ -273,7 +291,8 @@ function rollNpc(){
 }
 function isUnl(l){const L=LOC[l];return !L.lock||!!G.unl[L.lock]}
 function openTimes(l,day=G.day){
- if(G.mode==='weekend'&&day>1){
+ if(isFreeWeekend()&&l==='field'&&day===1)return [0,1,2];
+ if(G.mode!=='campaign'&&day>1){
   if(['class','hall','cafe'].includes(l))return [];
   if(['records','diner','lake','town'].includes(l))return [0,1,2];
  }
@@ -291,9 +310,9 @@ function updatePhoneBadge(){
 }
 function hud(){
  if(!G)return;
- const weekend=G.mode==='weekend';
+ const weekend=G.mode!=='campaign';
  $('#hday').textContent=weekend?dayName(G.day):`第 ${G.day} 天 · ${WD[(G.day-1)%5]}`;
- $('#hleft').textContent=weekend?'第一个周末':`距舞会 ${DAYS-G.day} 天`;
+ $('#hleft').textContent=isFreeWeekend()?'周末自由玩':weekend?'返校节故事篇':`距舞会 ${DAYS-G.day} 天`;
  $('#hmoney').textContent='$'+G.st.money;
  $('#phases').innerHTML=SLOTS.map((slot,i)=>`<span${i===G.slot?' aria-current="step"':''}>${slot}</span>`).join('');
  $('#hpoints').innerHTML=`<span class="point-lights" aria-hidden="true">${Array.from({length:ACTIONS_PER_SLOT},(_,i)=>`<i${i<G.ap?' class="full"':''}></i>`).join('')}</span><span>行动点 <strong>${G.ap}/${ACTIONS_PER_SLOT}${G.extra?` <small>另有 ${G.extra} 点</small>`:''}</strong></span>`;
@@ -307,10 +326,11 @@ function hud(){
  $('button[data-nav=shop]').classList.toggle('lk',!G.unl.shop);
  updatePhoneBadge();
 }
-function por(k){return `assets/v4_${k}.webp`}
+function assetUrl(path){return window.MAPLE_ASSETS?.[path]||path;}
+function por(k){return assetUrl(`assets/v4_${k}.webp`);}
 function sceneBg(bg){
  const modern=['town','records','cinema','diner','class','hall','library','cafe'];
- return `assets/${(modern.includes(bg)?'v4_':'bg_')+bg}.webp`;
+ return assetUrl(`assets/${(modern.includes(bg)?'v4_':'bg_')+bg}.webp`);
 }
 function renderMap(){
  if(!G)return;
@@ -343,13 +363,31 @@ function visitLocation(l){
 }
 function renderActivities(){
  const n=$('#now'), plans=duePlans(), event=currentEventName();
- n.innerHTML=plans.map(p=>`<button data-appointment="${p.id}"><strong>${shortName(p.k)} · ${OUTINGS[p.place].name}</strong><small>赴约 · 1 行动点</small></button>`).join('')
+ const festival=activeWeekendEvents();
+ const stories=festival.map(item=>`<button class="weekend-event" data-weekend-event="${item.id}"><img src="${por(item.who)}" alt=""><span><strong>${item.title}</strong><span class="weekend-detail">${item.detail}</span></span><small>${item.cost||1} 点</small></button>`).join('');
+ const free=availableFreeActivities().map(item=>`<button class="weekend-event" data-free-activity="${item.id}"><img src="${por(item.who)}" alt=""><span><strong>${item.name}</strong><span class="weekend-detail">${item.note}</span></span><small>1 点</small></button>`).join('');
+ const group=plannedGroup();
+ const together=group?`<button id="goGroup"><strong>赴约 · ${GROUP_VENUES[group.venue].label}聚会</strong><small>1 点</small></button>`:'';
+ const collision=festival.some(item=>item.cost===2)?'<p class="festival-note">两场同期开场，各占整个晚上。你可以去一场，也可以自由安排。</p>':'';
+ n.innerHTML=collision+stories+together+plans.map(p=>`<button data-appointment="${p.id}"><strong>${shortName(p.k)} · ${OUTINGS[p.place].name}</strong><small>赴约 · 1 行动点</small></button>`).join('')
   +(event?`<button id="attendEvent"><strong>${event}</strong><small>参加 · 1 行动点</small></button>`:'')
-  +(townShowAvailable()?'<button id="townShow"><strong>唱片店 · 周末演出</strong><small>参加 · 1 行动点</small></button>':'');
+  +(townShowAvailable()?'<button id="townShow"><strong>唱片店 · 周末演出</strong><small>参加 · 1 行动点</small></button>':'')+free;
  n.hidden=!n.innerHTML;
+ n.querySelectorAll('[data-weekend-event]').forEach(b=>b.onclick=()=>playWeekendEvent(b.dataset.weekendEvent));
  n.querySelectorAll('[data-appointment]').forEach(b=>b.onclick=()=>attendPlan(+b.dataset.appointment));
+ n.querySelectorAll('[data-free-activity]').forEach(b=>b.onclick=()=>playFreeActivity(b.dataset.freeActivity));
+ if(group)$('#goGroup').onclick=openGroupMeetup;
  if(event)$('#attendEvent').onclick=()=>triggerScheduled(false);
  if(townShowAvailable())$('#townShow').onclick=joinTownShow;
+ const planner=$('#freePlan');
+ planner.hidden=!isFreeWeekend();
+ if(isFreeWeekend()){
+  const scheduled=freeState().group;
+  const preview=scheduled?`<small>${phaseLabel(scheduled.day,scheduled.slot)} · ${scheduled.guests.map(shortName).join('、')}</small>`:'';
+  planner.innerHTML=`<button id="groupPlan"><strong>${scheduled?'调整我的聚会':'自己组个局'}</strong>${preview}</button><button id="weekendChat">手机邀约</button>`;
+  $('#groupPlan').onclick=openGroupPlanner;
+  $('#weekendChat').onclick=()=>showPhone();
+ }
 }
 function nextStory(k,any){const arr=STORY[k],done=(G.sDone&&G.sDone[k])||{};
  for(let i=0;i<arr.length;i++){if(done[i])continue;if(!any&&G.aff[k]<arr[i].a)return -1;return i}return -1}
@@ -514,23 +552,24 @@ function askProm(k,l){
 }
 /* ========== 行动点和时间 ========== */
 function pointsLeft(){return G.ap+G.extra}
-function beginAction(spendsPoint=true){
+function beginAction(cost=1){
  if(!G||ACTING||BUSY||SC||G.ending)return false;
- if(spendsPoint&&pointsLeft()<=0){toast('这个时段的行动点已经用完，手机仍然可以用。');return false;}
+ if(pointsLeft()<Number(cost)){toast(cost===2?'这场活动需要 2 个行动点。':'这个时段的行动点已经用完，手机仍然可以用。');return false;}
  ACTING=true;
  return true;
 }
 function finishAction(){
  ACTING=false;BUSY=false;save();renderMap();
 }
-function advance(){
+function advance(cost=1){
  if(!G||!ACTING)return;
- if(G.ap>0)G.ap--;else if(G.extra>0)G.extra--;
+ const regular=Math.min(cost,G.ap);
+ G.ap-=regular;G.extra=Math.max(0,G.extra-(cost-regular));
  finishAction();
 }
 function changePhase(){
  if(!G||ACTING||BUSY||SC||G.ending)return;
- if(duePlans().length){
+ if(duePlans().length||plannedGroup()){
   modal('<h2>还有约没赴</h2><p class="sub">离开这个时段后，对方会记得你今天没来。</p><button class="big" id="mok">仍然进入下一时段</button><button class="big alt" id="stayHere">留在这里</button>',goToNextPhase);
   $('#stayHere').onclick=()=>$('#modal').classList.remove('on');
  }else goToNextPhase();
@@ -538,6 +577,7 @@ function changePhase(){
 function goToNextPhase(){
  if(!beginAction(false))return;
  missPlans();
+ missGroup();
  if(G.slot===2){dayEnd();return;}
  G.slot++;G.ap=ACTIONS_PER_SLOT;G.extra=0;
  rollNpc();receivePhaseMessages();
@@ -547,7 +587,7 @@ function goToNextPhase(){
 function dayEnd(){
  if(G.day===1)ach('first');
  if(G.day===lastDay()){
-  G.ending=G.mode==='weekend'?'weekend':G.promEnding||decideEnding();
+  G.ending=G.mode!=='campaign'?'weekend':G.promEnding||decideEnding();
   ACTING=false;save();
   showEnding();
   return;
@@ -594,7 +634,7 @@ const SCHEDULED_NAMES={'3_1':'橄榄球队选拔','5_0':'化学小测','5_2':'�
 function scheduleKey(){return `${G.day}_${G.slot}`}
 function canMakeUpTryout(){return G.mode==='campaign'&&G.day>=6&&G.day<=9&&G.slot===1&&!G.flags.team&&!G.done.tryoutMakeup;}
 function currentEventName(){
- if(G.mode==='weekend')return '';
+ if(G.mode!=='campaign')return '';
  if(canMakeUpTryout())return '橄榄球补试';
  const key=scheduleKey();
  if(FREE[key]||G.done[key]||!SCHEDULED_NAMES[key])return '';
@@ -602,17 +642,18 @@ function currentEventName(){
  return SCHEDULED_NAMES[key];
 }
 function calendarHtml(){
- const events=G.mode==='weekend'?[]:Object.entries(SCHEDULED_NAMES).map(([key,name])=>{
+ const events=G.mode!=='campaign'?[]:Object.entries(SCHEDULED_NAMES).map(([key,name])=>{
   const [day,slot]=key.split('_').map(Number);
   return {day,slot,name,cost:FREE[key]?0:1};
  });
- events.push({day:showDay(),slot:2,name:'唱片店 · 周末演出',cost:1});
+ if(G.mode==='weekend')events.push({day:2,slot:2,name:'返校节演出',cost:2},{day:2,slot:2,name:'机器人展评',cost:2});
+ if(G.mode==='campaign')events.push({day:showDay(),slot:2,name:'唱片店 · 周末演出',cost:1});
  return events.filter(({day,slot})=>phaseNumber(day,slot)>=phaseNumber()&&day<=G.day+5)
   .sort((a,b)=>phaseNumber(a.day,a.slot)-phaseNumber(b.day,b.slot))
-  .map(e=>`<article class="calendar-event"><span>${phaseLabel(e.day,e.slot)}</span><strong>${e.name}</strong><small>${e.cost?'1 行动点':'免费'}</small></article>`).join('')||'<p class="phone-empty">近期没有定时活动。</p>';
+  .map(e=>`<article class="calendar-event"><span>${phaseLabel(e.day,e.slot)}</span><strong>${e.name}</strong><small>${e.cost?e.cost+' 行动点':'免费'}</small></article>`).join('')||'<p class="phone-empty">近期没有定时活动。</p>';
 }
 function triggerScheduled(free=true){
- if(G.mode==='weekend')return false;
+ if(G.mode!=='campaign')return false;
  const retry=!free&&canMakeUpTryout();
  const key=retry?'tryoutMakeup':scheduleKey();
  const f=SCHED[retry?'3_1':key];
@@ -700,10 +741,11 @@ function decideEnding(){
 function showEnding(){
  $('#game').classList.add('ended');
  AU.music('ending');
- const weekend=G.mode==='weekend';
- const ending=weekend?(G.flags.roxDuet?'最后一首歌':G.done.townShow?'唱片店的灯':'在枫岭的三天'):ENDINGS[G.ending].t;
- const art=weekend?sceneBg(G.done.townShow?'records':'town'):`assets/${ENDINGS[G.ending].cg?'cg_'+ENDINGS[G.ending].cg:'bg_'+ENDINGS[G.ending].bg}.webp`;
- const description=weekend?(G.flags.roxDuet?'散场后你和 Rox 一起收线。回家时，手机里已经多了一段录音。':'星期天的枫岭镇关店比平时早。路上你翻了翻消息，把想留住的话记进了交换生日记。'):ENDINGS[G.ending].d;
+ const weekend=G.mode!=='campaign';
+ const episode=isFreeWeekend()?freeEpilogue():weekend?weekendEpilogue():null;
+ const ending=episode?.title||ENDINGS[G.ending].t;
+ const art=episode?.art||assetUrl(`assets/${ENDINGS[G.ending].cg?'cg_'+ENDINGS[G.ending].cg:'bg_'+ENDINGS[G.ending].bg}.webp`);
+ const description=episode?.text||ENDINGS[G.ending].d;
  if(!weekend&&!G.endingRecorded){
   META.end[G.ending]=1;META.runs++;
   const key=ENDINGS[G.ending].cg;
@@ -722,7 +764,7 @@ document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{
 $('#nextslot').onclick=changePhase;
 $('#phClose').onclick=closePhone;
 function showGoals(){
- if(G.mode==='weekend'){showPhone('calendar');return;}
+ if(G.mode!=='campaign'){showPhone('calendar');return;}
  const g=weekGoals(), recap=G.recap;
  const changes=recap?Object.entries(recap.changes).filter(([k,v])=>v&&(k==='money'||STATS[k])).map(([k,v])=>`${k==='money'?'金钱':STATS[k][0]} ${v>0?'+':''}${v}`).join(' · '):'';
  modal(`<h2>第 ${g.w} 周目标</h2><div class="sub">第 ${DAYS} 天举行舞会</div>${goalHtml(g)}${G.flags.run&&G.day<=27?`<div class="news">竞选支持率 ${support()}% · 第 27 天投票</div>`:''}${changes?`<div class="news"><b>第 ${recap.day} 天回顾</b><br>${changes}</div>`:''}<button class="big" id="goCalendar">打开活动日历</button><button class="big alt" id="mok">关闭</button>`);
@@ -743,7 +785,7 @@ function album(tab){
  const t=tab||'end';let body='',note='';
  if(t=='end')body=END_ORDER.map(id=>{const E=ENDINGS[id],ok=META.end[id];return `<div class="cell${ok?'':' no'}"><span class="i">${ok?E.e:'❓'}</span>${ok?E.t:'？？？'}</div>`}).join(''),note='不同的选择、属性和舞伴，通往不同的结局';
  if(t=='ach')body=Object.entries(ACH).map(([id,a])=>{const ok=META.ach[id];return `<div class="cell${ok?'':' no'}"><span class="i">${a[0]}</span>${a[1]}<br><small style="font-weight:600;color:#9aa0c0">${a[2]}</small></div>`}).join('');
- if(t=='cg')body=Object.entries(CGS).map(([id,n])=>META.cg[id]?`<button class="cgc" data-cg="${id}" style="background-image:url(assets/cg_${id}_t.webp)"><span>${n}</span></button>`:`<div class="cgc no"><b>?</b><span>？？？</span></div>`).join(''),note='特殊剧情、结局和稀有事件会解锁 CG · 跨周目永久保存';
+ if(t=='cg')body=Object.entries(CGS).map(([id,n])=>META.cg[id]?`<button class="cgc" data-cg="${id}" style="background-image:url(${assetUrl(`assets/cg_${id}_t.webp`)})"><span>${n}</span></button>`:`<div class="cgc no"><b>?</b><span>？？？</span></div>`).join(''),note='特殊剧情、结局和稀有事件会解锁 CG · 跨周目永久保存';
  if(t=='sp')body=SPECIAL.map(e=>{const ok=META.sp[e.id];return `<div class="cell${ok?'':' no'}"><span class="i">${ok?e.e:'❓'}</span>${ok?e.n:'？？？'}</div>`}).join(''),note='第 4 天起，随时可能发生突发事件';
  const nE=Object.keys(META.end).length,nC=Object.keys(META.cg).length,nS=Object.keys(META.sp).length,nA=Object.keys(META.ach).length;
  modal(`<h2>🏆 图鉴</h2><div class="tabs t4"><button class="${t=='end'?'on':''}" data-t="end">结局 ${nE}/${END_ORDER.length}</button><button class="${t=='cg'?'on':''}" data-t="cg">CG ${nC}/${Object.keys(CGS).length}</button><button class="${t=='sp'?'on':''}" data-t="sp">突发 ${nS}/${SPECIAL.length}</button><button class="${t=='ach'?'on':''}" data-t="ach">成就 ${nA}/${Object.keys(ACH).length}</button></div><div class="grid${t=='cg'?' g3':''}">${body}</div>${note?`<div class="sub" style="margin-top:10px">${note}</div>`:''}<button class="big blue" id="mok">关闭</button>`);
@@ -759,7 +801,7 @@ function tutorial(next){
 function runMini(type,cb){
  if(window.__fast){const sc={throw:5,quiz:6,quiz2:8,rhythm:95,burger:5,debate:4}[type]||5;setTimeout(()=>cb(sc),80);return}
  AU.music({throw:'sport',quiz:'study',quiz2:'tense',rhythm:'party',burger:'job',debate:'tense'}[type]);
- const bg={throw:'field',quiz:'class',quiz2:'class',rhythm:G.day>=15?'town':'field',burger:'town',debate:'hall'}[type];
+ const bg={throw:'field',quiz:'class',quiz2:'class',rhythm:isFreeWeekend()?'records':G.day>=15?'town':'field',burger:isFreeWeekend()?'diner':'town',debate:'hall'}[type];
  const el=$('#mini');el.style.backgroundImage=`url(${sceneBg(bg)})`;show('mini');
  ({throw:miniThrow,quiz:()=>miniQuiz(QUIZ_EASY,6,4000,cb),quiz2:()=>miniQuiz(QUIZ_HARD,8,5000,cb),rhythm:miniRhythm,burger:miniBurger,debate:miniDebate}[type])(cb);
 }
@@ -824,10 +866,11 @@ function titleScreen(){
  $('#game').classList.remove('ended');
  closePhone();closeSheet();
  AU.music('map');show('title');
- const campaign=load(CAMPAIGN_SAVE), weekend=load(WEEKEND_SAVE), buttons=$('#tbtns');
- buttons.innerHTML=`<button class="big title-weekend" id="bweek"><span>第一个周末</span><small>${weekend?weekend.ending?'查看周末纪念册':'继续周末存档':'从周五上午玩到周日晚上'}</small></button>`
+ const campaign=load(CAMPAIGN_SAVE), weekend=load(WEEKEND_SAVE), free=load(FREE_SAVE), buttons=$('#tbtns');
+ buttons.innerHTML=`<button class="big title-weekend" id="bfree"><span>周末自由玩</span><small>${free?free.ending?'查看周末纪念册':'继续周末存档':'去玩一局、约个会，或者叫几个人出来聚'}</small></button>`
   +(campaign?`<button class="big alt" id="bcont">${campaign.ending?'查看学期纪念册':`继续学期 · 第 ${campaign.day} 天`}</button><button class="title-minor" id="bnew">开始新学期</button>`:'<button class="big alt" id="bnew">开始新学期</button>')
-  +'<button class="title-minor" id="balb">收藏图鉴</button>';
+  +'<div class="title-extras"><button class="title-minor" id="bweek">返校节故事篇</button><button class="title-minor" id="balb">收藏图鉴</button></div>';
+ $('#bfree').onclick=()=>{if(free)G=free;else newGame('free');startGame();};
  $('#bweek').onclick=()=>{if(weekend)G=weekend;else newGame('weekend');startGame();};
  if(campaign)$('#bcont').onclick=()=>{G=campaign;startGame();};
  $('#bnew').onclick=()=>{if(campaign&&!campaign.ending&&!confirm('要覆盖目前的学期存档吗？'))return;newGame();startGame();};
@@ -835,10 +878,11 @@ function titleScreen(){
 }
 function startGame(){
  G.talkSeen ||= {};G.randSeen ||= {};G.talked ||= {};
- ACTING=false;BUSY=false;district=G.mode==='weekend'&&G.slot>0?'小镇':'校园';
+ ACTING=false;BUSY=false;district=G.mode!=='campaign'&&G.slot>0?'小镇':'校园';
  migrate();receivePhaseMessages();save();
  $('#mapwrap').scrollTop=0;$('#game').classList.remove('ended');show('game');
  if(G.ending){showEnding();return;}
+ if(G.mode==='weekend'&&playWeekendOpening())return;
  if(!triggerScheduled())renderMap();
 }
 $('#app').addEventListener('scroll',e=>{e.target.scrollTop=0;e.target.scrollLeft=0});
@@ -949,7 +993,7 @@ function useItem(i){
 /* ========== v3：CG ========== */
 function showCG(id,cb,view){
  const o=$('#cg');const isNew=!META.cg[id];META.cg[id]=1;save();
- o.innerHTML=`<img src="assets/cg_${id}.webp" alt=""><div class="spk"></div><div class="cgcap"><span class="badge">${view?'🖼️ CG 回忆':isNew?'✨ 新 CG 解锁':'🖼️ CG'}</span><b>${CGS[id]}</b><small>轻触屏幕继续</small></div>`;
+ o.innerHTML=`<img src="${assetUrl(`assets/cg_${id}.webp`)}" alt=""><div class="spk"></div><div class="cgcap"><span class="badge">${view?'🖼️ CG 回忆':isNew?'✨ 新 CG 解锁':'🖼️ CG'}</span><b>${CGS[id]}</b><small>轻触屏幕继续</small></div>`;
  o.classList.add('on');AU.sfx('sparkle');AU.vib([10,30,10]);
  let ok=false;setTimeout(()=>{ok=true},700);
  o.onclick=()=>{if(!ok)return;o.classList.remove('on');o.onclick=null;if(G)checkAch();cb&&cb()};
